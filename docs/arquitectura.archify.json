@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arquitectura de Roadmap Fullstack",
+    "output": "public/arquitectura.html",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "flujo-publicacion",
+        "label": "Autoria y despliegue CI/CD",
+        "focus": ["agente", "repo_curso", "ci_actions", "astro_build", "sw_pwa", "gh_pages", "lector"],
+        "note": "Desde una rama y Pull Request hasta la publicacion estatica con PWA en GitHub Pages."
+      },
+      {
+        "id": "estudio-y-gamificacion",
+        "label": "PWA, Coach Clawd y estado local",
+        "focus": ["gh_pages", "lector", "clawd_ui", "local_state"],
+        "note": "Componentes interactivos en el navegador, racha estilo Duolingo, pistas graduadas y respaldo JSON."
+      },
+      {
+        "id": "entorno-sin-ia",
+        "label": "Practica aislada sin IA",
+        "focus": ["practica_local", "repo_practica", "agente"],
+        "note": "Separacion estricta entre el sitio publico del curso y el repositorio privado de soluciones."
+      }
+    ]
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [55, 85],
+    "cols": 5,
+    "cellW": 165,
+    "cellH": 68,
+    "gapX": 95,
+    "gapY": 135
+  },
+  "components": [
+    {
+      "id": "sw_pwa",
+      "type": "cloud",
+      "label": "Service Worker",
+      "sublabel": "Workbox Precache + Fonts",
+      "tag": "Offline PWA",
+      "row": 0,
+      "col": 3,
+      "size": [165, 68]
+    },
+    {
+      "id": "agente",
+      "type": "external",
+      "label": "Agente + Skills",
+      "sublabel": "Antigravity / Claude",
+      "tag": "CLAUDE.md",
+      "row": 1,
+      "col": 0,
+      "size": [165, 68]
+    },
+    {
+      "id": "repo_curso",
+      "type": "backend",
+      "brand": "github",
+      "label": "roadmap-dev",
+      "sublabel": "MDX + Componentes Astro",
+      "tag": "PR obligatorio",
+      "row": 1,
+      "col": 1,
+      "size": [165, 68]
+    },
+    {
+      "id": "ci_actions",
+      "type": "security",
+      "brand": "github-actions",
+      "label": "GitHub Actions",
+      "sublabel": "check.yml + deploy.yml",
+      "tag": "Lint + Links",
+      "row": 1,
+      "col": 2,
+      "size": [165, 68]
+    },
+    {
+      "id": "astro_build",
+      "type": "backend",
+      "brand": "typescript",
+      "label": "Astro 7 + Starlight",
+      "sublabel": "Mermaid + Pagefind",
+      "row": 1,
+      "col": 3,
+      "size": [165, 68]
+    },
+    {
+      "id": "gh_pages",
+      "type": "cloud",
+      "brand": "github",
+      "label": "GitHub Pages",
+      "sublabel": "CDN estatico HTTPS",
+      "row": 1,
+      "col": 4,
+      "size": [165, 68]
+    },
+    {
+      "id": "practica_local",
+      "type": "backend",
+      "brand": "node-js",
+      "label": "VS Code + node:test",
+      "sublabel": "Copilot y sugerencias OFF",
+      "row": 2,
+      "col": 0,
+      "size": [165, 68]
+    },
+    {
+      "id": "repo_practica",
+      "type": "security",
+      "brand": "github",
+      "label": "roadmap-practica",
+      "sublabel": "Soluciones, tests y papel",
+      "tag": "Privado",
+      "row": 2,
+      "col": 1,
+      "size": [165, 68]
+    },
+    {
+      "id": "local_state",
+      "type": "database",
+      "label": "localStorage + JSON",
+      "sublabel": "Racha, XP, Checks y Backup",
+      "row": 2,
+      "col": 2,
+      "size": [165, 68]
+    },
+    {
+      "id": "clawd_ui",
+      "type": "frontend",
+      "label": "Coach Clawd + UI",
+      "sublabel": "Pistas, Cronometro y Tablero",
+      "tag": "Duolingo UX",
+      "row": 2,
+      "col": 3,
+      "size": [165, 68]
+    },
+    {
+      "id": "lector",
+      "type": "frontend",
+      "label": "Navegador / App",
+      "sublabel": "PC y Celular 4G/5G",
+      "row": 2,
+      "col": 4,
+      "size": [165, 68]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Pipeline Publico del Curso (roadmap-dev)",
+      "wraps": ["repo_curso", "ci_actions", "astro_build", "sw_pwa", "gh_pages"]
+    },
+    {
+      "kind": "security-group",
+      "label": "Entorno Privado sin IA",
+      "wraps": ["practica_local", "repo_practica"]
+    }
+  ],
+  "connections": [
+    {
+      "id": "pr-clases",
+      "from": "agente",
+      "to": "repo_curso",
+      "label": "rama + PR",
+      "variant": "emphasis"
+    },
+    {
+      "id": "trigger-ci",
+      "from": "repo_curso",
+      "to": "ci_actions",
+      "label": "PR / merge",
+      "variant": "security"
+    },
+    {
+      "id": "run-astro",
+      "from": "ci_actions",
+      "to": "astro_build",
+      "label": "npm run check"
+    },
+    {
+      "id": "gen-sw",
+      "from": "astro_build",
+      "to": "sw_pwa",
+      "label": "vite-pwa",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "deploy-dist",
+      "from": "astro_build",
+      "to": "gh_pages",
+      "label": "dist/",
+      "variant": "emphasis"
+    },
+    {
+      "id": "serve-https",
+      "from": "gh_pages",
+      "to": "lector",
+      "label": "HTTPS + PWA",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 36
+    },
+    {
+      "id": "hidratar-islas",
+      "from": "lector",
+      "to": "clawd_ui",
+      "label": "interactua"
+    },
+    {
+      "id": "persistir-avance",
+      "from": "clawd_ui",
+      "to": "local_state",
+      "label": "racha + JSON"
+    },
+    {
+      "id": "resolver-ejercicios",
+      "from": "practica_local",
+      "to": "repo_practica",
+      "label": "git commit",
+      "variant": "security"
+    },
+    {
+      "id": "entrega-correccion",
+      "from": "practica_local",
+      "to": "agente",
+      "label": "intento + tiempos",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "labelDy": -18
+    }
+  ],
+  "cards": [
+    {
+      "dot": "violet",
+      "title": "Separacion de Repositorios",
+      "items": [
+        "roadmap-dev (publico) aloja solo enunciados, teoria y correcciones",
+        "roadmap-practica (privado) aisla soluciones con Copilot y sugerencias apagadas"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Gamificacion y PWA Offline",
+      "items": [
+        "Coach Clawd con racha diaria, niveles XP, retos orales 30s y pistas graduadas",
+        "Instalable en celular con Service Worker offline y respaldo portable en JSON"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Calidad Automatizada",
+      "items": [
+        "Cada PR valida Prettier, markdownlint-cli2, enlaces internos y build de Astro 7",
+        "Nada se publica en GitHub Pages sin revision y merge manual a main"
+      ]
+    }
+  ]
+}

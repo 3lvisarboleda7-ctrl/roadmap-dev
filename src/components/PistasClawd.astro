@@ -1,0 +1,24 @@
+---
+/**
+ * Isla declarativa de pistas socráticas graduadas para que Clawd las entregue bajo demanda.
+ * - No ocupa espacio visual en la lectura de la clase.
+ * - Regla estricta (CLAUDE.md): NUNCA incluir código de solución; solo preguntas guía o pistas conceptuales.
+ * - En modo="diagnostico" (Clase 00), Clawd bloquea las pistas deliberadamente.
+ */
+export interface EjercicioPistas {
+  id: string;
+  nombre: string;
+  pista1: string;
+  pista2: string;
+}
+
+interface Props {
+  modo?: "normal" | "diagnostico";
+  ejercicios?: EjercicioPistas[];
+}
+
+const { modo = "normal", ejercicios = [] } = Astro.props;
+const payload = JSON.stringify({ modo, ejercicios });
+---
+
+<script type="application/json" data-clawd-pistas set:html={payload} />

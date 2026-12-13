@@ -8,6 +8,7 @@ sidebar:
 
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import PistasClawd from "../../../components/PistasClawd.astro";
 
 Objetivo: defender sin IA ni notas la arquitectura orientada a eventos, las decisiones de escalabilidad a costo cero y tu rol exacto (backend Python, Supabase/RLS, infraestructura y CI/CD) en tu repositorio público `CONTEXTAPP`. Tiempo total: 40 minutos.
 
@@ -59,3 +60,40 @@ Dibuja el flujo completo de punta a punta: celular (Flutter/Kotlin + ONNX + laun
 ## Corrección
 
 Pendiente de tu entrega.
+
+<PistasClawd
+  ejercicios={[
+    {
+      id: "p02-outbox",
+      nombre: "1. Outbox e idempotencia",
+      pista1:
+        "Piensa en entrega at-least-once: ¿por qué el móvil no debe abrir conexión AMQP directa a la PC del equipo y qué ocurre si relay_svc reenvía un sobre?",
+      pista2:
+        "Supabase recibe por HTTPS con RLS y persiste el outbox; si relay_svc falla antes de confirmar, reenviará el mismo id de sobre CloudEvents e ingesta_svc debe deduplicar por clave única.",
+    },
+    {
+      id: "p02-tardios",
+      nombre: "2. Eventos tardíos",
+      pista1:
+        "Separa siempre dos marcas de tiempo: cuándo ocurrió el uso en el celular y cuándo llegó al servidor.",
+      pista2:
+        "Juzgar «anteayer» da margen a que lleguen lotes atrasados; si llega primero «fui yo», se guarda pendiente por eventoRiesgoId hasta que arribe su evaluación.",
+    },
+    {
+      id: "p02-paridad",
+      nombre: "3. Paridad Python ↔ Kotlin",
+      pista1:
+        "Tener dos implementaciones escritas a mano sin contrato compartido diverge rápido en bordes numéricos o modos.",
+      pista2:
+        "Explica el rol de politica_vectores.json (42 casos generados desde Python) ejecutados como test automatizado en CI tanto contra adaptacion_svc como contra PoliticaProteccion.kt.",
+    },
+    {
+      id: "p02-onnx",
+      nombre: "4. ONNX en celular",
+      pista1:
+        "En un robo en la calle, ¿puedes depender de latencia de red o de que el ladrón no ponga modo avión al tocar una app bancaria?",
+      pista2:
+        "La inferencia local decide en milisegundos sin internet; registro_svc valida el manifiesto JSON Schema, verifica integridad re-descargando y comparando sha256, y purga el bucket si el usuario se retira.",
+    },
+  ]}
+/>

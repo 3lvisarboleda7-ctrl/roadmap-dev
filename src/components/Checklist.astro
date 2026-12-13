@@ -62,7 +62,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 </div>
 
 <script>
-  const PREFIX = "roadmap-dev:";
+  import {
+    PREFIX,
+    emitirCambio,
+    mostrarFlotanteXP,
+    registrarAccionEntrenamiento,
+  } from "../scripts/gamificacion";
+
   document.querySelectorAll<HTMLDivElement>("[data-checklist-box]").forEach((contenedor) => {
     if (contenedor.dataset.listo === "1") return;
     contenedor.dataset.listo = "1";
@@ -101,8 +107,14 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       const key = `${PREFIX}check:${box.dataset.key}`;
       box.checked = localStorage.getItem(key) === "1";
       box.addEventListener("change", () => {
-        if (box.checked) localStorage.setItem(key, "1");
-        else localStorage.removeItem(key);
+        if (box.checked) {
+          localStorage.setItem(key, "1");
+          registrarAccionEntrenamiento(0, true);
+          mostrarFlotanteXP(box, "+15 XP");
+        } else {
+          localStorage.removeItem(key);
+          emitirCambio("uncheck");
+        }
         actualizarEstado();
       });
     });

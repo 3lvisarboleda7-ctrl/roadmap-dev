@@ -365,7 +365,12 @@ const repasosAgendados = clases
 </div>
 
 <script>
-  const PREFIX = "roadmap-dev:";
+  import {
+    PREFIX,
+    emitirCambio,
+    mostrarFlotanteXP,
+    registrarAccionEntrenamiento,
+  } from "../scripts/gamificacion";
 
   function etapaPorSemana(sem: number): string {
     if (sem <= 4) return "Calendario: Fase 1 · Lógica y JS";
@@ -509,6 +514,12 @@ const repasosAgendados = clases
           checkAprobada.dataset.listo = "1";
           checkAprobada.addEventListener("change", () => {
             localStorage.setItem(keyAprobada, checkAprobada.checked ? "1" : "0");
+            if (checkAprobada.checked) {
+              registrarAccionEntrenamiento(0, true);
+              mostrarFlotanteXP(checkAprobada, "+100 XP");
+            } else {
+              emitirCambio("unapprove");
+            }
             pintarTodo();
           });
         }
@@ -712,6 +723,7 @@ const repasosAgendados = clases
           }
         }
         pintarTodo();
+        emitirCambio("import");
         if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
       } catch {
         if (msg) msg.textContent = "No se pudo leer el archivo JSON.";

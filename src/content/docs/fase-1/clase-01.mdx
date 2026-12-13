@@ -8,6 +8,7 @@ sidebar:
 import { Aside } from "@astrojs/starlight/components";
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import PistasClawd from "../../../components/PistasClawd.astro";
 import Respuesta from "../../../components/Respuesta.astro";
 
 Fase 1, semana 1. Unas **5 a 6 horas reales** (4 h 15 min de ejercicios cronometrados más lectura y escritura de tests), sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
@@ -436,3 +437,48 @@ Hazlos cuando termines los 6 bloques.
 ## Corrección
 
 Pendiente de tu entrega.
+
+<PistasClawd
+  ejercicios={[
+    {
+      id: "c01-tipoDe",
+      nombre: "tipoDe",
+      pista1:
+        "Piensa qué dos valores devuelven \"object\" con typeof aunque el enunciado pide distinguirlos. Evalúa esos dos casos especiales antes del typeof general.",
+      pista2:
+        "Verifica primero si el valor es estrictamente igual a null y luego usa Array.isArray(...). Para todo lo demás, typeof ya devuelve el texto esperado.",
+    },
+    {
+      id: "c01-contarTipos",
+      nombre: "contarTipos",
+      pista1:
+        "Necesitas un objeto acumulador inicialmente vacío e ir recorriendo cada elemento del array llamando a tu propia función tipoDe.",
+      pista2:
+        "Por cada elemento obtén su etiqueta con tipoDe: si esa clave aún no existe en tu objeto acumulador vale 0, y luego le sumas 1. Prueba qué devuelve con [].",
+    },
+    {
+      id: "c01-copiarObjeto",
+      nombre: "copiarObjeto",
+      pista1:
+        "Sin spread (...) ni Object.assign, crea un objeto literal nuevo vacío y recorre las claves propias del original para asignar cada par clave-valor.",
+      pista2:
+        "Puedes apoyarte en Object.keys(obj) con un bucle for. En tu test cambia una propiedad en la copia y comprueba que en el original conservó su valor inicial.",
+    },
+    {
+      id: "c01-total",
+      nombre: "total",
+      pista1:
+        "Observa dentro de qué par de llaves { } vive let suma = 0: ¿qué pasa con suma en cada vuelta del bucle y existe afuera cuando llegas al return?",
+      pista2:
+        "Al declararse con let dentro del for, suma se reinicia a 0 en cada iteración y muere al cerrarse la llave del bucle. Muévela al scope de la función, justo antes del for.",
+    },
+    {
+      id: "c01-teoria-const",
+      nombre: "Teoría const",
+      pista1:
+        "Relaciónalo con el Bloque 2 (valores y referencias): ¿qué guarda realmente la variable lista en memoria?",
+      pista2:
+        "const congela la referencia (la flecha hacia el array), por eso reasignar con = falla; en cambio .push() modifica el contenido dentro de esa misma dirección.",
+    },
+  ]}
+/>

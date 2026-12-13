@@ -21,3 +21,6 @@ Thumbs.db
 
 # Ajustes locales de Claude Code
 .claude/settings.local.json
+
+# Archivos temporales de verificacion visual de Archify
+*.visual-check.*
