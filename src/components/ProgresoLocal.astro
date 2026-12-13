@@ -1,36 +1,26 @@
 ---
 /**
- * Tablero interactivo de progreso e indicadores:
- * - Combina datos oficiales del repositorio (notas, tiempos, repasos) con el avance local (localStorage).
- * - Actualiza en tiempo real tarjetas KPI, avance por fase, recomendación de siguiente paso y filtros.
- * - Incluye respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
+ * Tablero Bento de progreso e indicadores (ui-ux-pro-max):
+ * - Tarjetas KPI con íconos SVG, barras aceleradas por GPU (scaleX) y contraste WCAG AA/AAA.
+ * - Objetivos táctiles >= 44px y diseño adaptable (tarjetas apiladas en móvil < 680px, cero scroll horizontal).
+ * - Respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
  */
 interface Clase {
-  /** El mismo id que usa su <Checklist>. */
   id: string;
   titulo: string;
   href: string;
-  /** Fase o pista a la que pertenece (ej. "Fase 1 · Lógica"). */
   fase?: string;
-  /** Cantidad de ítems en su <Checklist>. */
   total?: number;
-  /** Estado registrado en el repositorio tras la entrega/corrección. */
   estadoRepo?: "Pendiente" | "Entregada" | "Aprobada";
-  /** Minutos reales registrados en la corrección. */
   minutosUsados?: number;
-  /** Puntaje obtenido en la corrección (ej. 10 sobre 12). */
   notaObtenida?: number;
-  /** Puntaje máximo de la clase (ej. 12). */
   notaMaxima?: number;
-  /** Fecha ISO YYYY-MM-DD del próximo repaso de sábado, si aplica. */
   proximoRepaso?: string;
 }
 
 interface Props {
   clases: Clase[];
-  /** Fecha ISO YYYY-MM-DD de inicio del entrenamiento. */
   fechaInicio?: string;
-  /** Duración planificada del roadmap en semanas. */
   semanasTotales?: number;
 }
 
@@ -57,10 +47,27 @@ const repasosAgendados = clases
   data-minutos-repo={minutosRegistrados}
   data-repasos={JSON.stringify(repasosAgendados)}
 >
-  <!-- Tarjetas KPI principales -->
+  <!-- Bento Grid: 4 tarjetas KPI -->
   <div class="rd-kpi-grid">
     <div class="rd-kpi-card">
-      <span class="rd-kpi-label">Clases aprobadas</span>
+      <div class="rd-kpi-head">
+        <span class="rd-kpi-label">Clases aprobadas</span>
+        <span class="rd-kpi-icon rd-kpi-icon-ok" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <path d="m9 11 3 3L22 4"></path>
+          </svg>
+        </span>
+      </div>
       <div class="rd-kpi-main">
         <strong class="rd-kpi-val" data-kpi-aprobadas>
           0 / {clases.length}
@@ -70,7 +77,7 @@ const repasosAgendados = clases
         </span>
       </div>
       <div class="rd-bar" aria-hidden="true">
-        <div class="rd-bar-fill rd-bar-ok" data-bar-aprobadas style="width: 0%"></div>
+        <div class="rd-bar-fill rd-bar-ok" data-bar-aprobadas style="transform: scaleX(0)"></div>
       </div>
       <span class="rd-kpi-sub" data-kpi-aprobadas-sub>
         Cargando estado…
@@ -78,7 +85,27 @@ const repasosAgendados = clases
     </div>
 
     <div class="rd-kpi-card">
-      <span class="rd-kpi-label">Pasos de entrega (checklists)</span>
+      <div class="rd-kpi-head">
+        <span class="rd-kpi-label">Pasos completados</span>
+        <span class="rd-kpi-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="5" width="6" height="6" rx="1"></rect>
+            <path d="m3 17 2 2 4-4"></path>
+            <path d="M13 6h8"></path>
+            <path d="M13 12h8"></path>
+            <path d="M13 18h8"></path>
+          </svg>
+        </span>
+      </div>
       <div class="rd-kpi-main">
         <strong class="rd-kpi-val" data-kpi-checks>
           0 / 0
@@ -88,7 +115,7 @@ const repasosAgendados = clases
         </span>
       </div>
       <div class="rd-bar" aria-hidden="true">
-        <div class="rd-bar-fill" data-bar-checks style="width: 0%"></div>
+        <div class="rd-bar-fill" data-bar-checks style="transform: scaleX(0)"></div>
       </div>
       <span class="rd-kpi-sub" data-kpi-checks-sub>
         Casillas marcadas en este dispositivo
@@ -96,17 +123,36 @@ const repasosAgendados = clases
     </div>
 
     <div class="rd-kpi-card">
-      <span class="rd-kpi-label">Ritmo del roadmap</span>
+      <div class="rd-kpi-head">
+        <span class="rd-kpi-label">Ritmo del roadmap</span>
+        <span class="rd-kpi-icon" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect width="18" height="18" x="3" y="4" rx="2" ry="2"></rect>
+            <line x1="16" x2="16" y1="2" y2="6"></line>
+            <line x1="8" x2="8" y1="2" y2="6"></line>
+            <line x1="3" x2="21" y1="10" y2="10"></line>
+          </svg>
+        </span>
+      </div>
       <div class="rd-kpi-main">
         <strong class="rd-kpi-val" data-kpi-semana>
-          Semana 1 / {semanasTotales}
+          Sem 1 / {semanasTotales}
         </strong>
         <span class="rd-kpi-badge" data-kpi-semana-pct>
           0%
         </span>
       </div>
       <div class="rd-bar" aria-hidden="true">
-        <div class="rd-bar-fill rd-bar-info" data-bar-semana style="width: 3%"></div>
+        <div class="rd-bar-fill rd-bar-info" data-bar-semana style="transform: scaleX(0.03)"></div>
       </div>
       <span class="rd-kpi-sub" data-kpi-tiempo-sub>
         {minutosRegistrados > 0
@@ -116,7 +162,26 @@ const repasosAgendados = clases
     </div>
 
     <div class="rd-kpi-card">
-      <span class="rd-kpi-label">Notas y repasos de sábado</span>
+      <div class="rd-kpi-head">
+        <span class="rd-kpi-label">Notas y repasos</span>
+        <span class="rd-kpi-icon rd-kpi-icon-amber" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m17 2 4 4-4 4"></path>
+            <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+            <path d="m7 22-4-4 4-4"></path>
+            <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+          </svg>
+        </span>
+      </div>
       <div class="rd-kpi-main">
         <strong class="rd-kpi-val">
           {promedioPct !== null ? `${promedioPct}% (${sumaObtenida}/${sumaMaxima})` : "Sin notas"}
@@ -131,41 +196,59 @@ const repasosAgendados = clases
     </div>
   </div>
 
-  <!-- Recomendación automática de siguiente paso -->
+  <!-- Banner inteligente de siguiente foco -->
   <div class="rd-next-box" data-next-box>
-    <span class="rd-next-tag">Siguiente foco</span>
+    <span class="rd-next-tag">
+      <svg
+        viewBox="0 0 24 24"
+        width="14"
+        height="14"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12h14"></path>
+        <path d="m12 5 7 7-7 7"></path>
+      </svg>
+      Siguiente foco
+    </span>
     <span class="rd-next-text" data-next-text>
       Revisando tu avance…
     </span>
   </div>
 
-  <!-- Barras de avance por fase o pista -->
+  <!-- Avance por fase o pista -->
   <div class="rd-fases-box">
     <div class="rd-fases-header">
-      <span class="rd-fases-title">Avance por fase / pista activa</span>
-      <span class="rd-fases-hint">Combina pasos marcados y clases aprobadas</span>
+      <span class="rd-fases-title">Avance por fase y pista activa</span>
+      <span class="rd-fases-hint">Combina pasos marcados y entregas aprobadas</span>
     </div>
     <div class="rd-fases-list" data-fases-list></div>
   </div>
 
-  <!-- Filtros rápidos -->
-  <div class="rd-filtros" role="tablist" aria-label="Filtrar clases por estado">
-    <button type="button" class="rd-filtro activo" data-filtro="todas">
-      Todas (<span data-count-todas>{clases.length}</span>)
-    </button>
-    <button type="button" class="rd-filtro" data-filtro="en-curso">
-      En curso (<span data-count-curso>0</span>)
-    </button>
-    <button type="button" class="rd-filtro" data-filtro="pendientes">
-      Pendientes (<span data-count-pendientes>0</span>)
-    </button>
-    <button type="button" class="rd-filtro" data-filtro="aprobadas">
-      Aprobadas (<span data-count-aprobadas>0</span>)
-    </button>
+  <!-- Barra de filtros con objetivos táctiles >= 44px -->
+  <div class="rd-controles-fila">
+    <div class="rd-filtros" role="tablist" aria-label="Filtrar clases por estado">
+      <button type="button" class="rd-filtro activo" data-filtro="todas">
+        Todas (<span data-count-todas>{clases.length}</span>)
+      </button>
+      <button type="button" class="rd-filtro" data-filtro="en-curso">
+        En curso (<span data-count-curso>0</span>)
+      </button>
+      <button type="button" class="rd-filtro" data-filtro="pendientes">
+        Pendientes (<span data-count-pendientes>0</span>)
+      </button>
+      <button type="button" class="rd-filtro" data-filtro="aprobadas">
+        Aprobadas (<span data-count-aprobadas>0</span>)
+      </button>
+    </div>
   </div>
 
-  <!-- Tabla de clases -->
-  <div class="rd-tabla-wrap">
+  <!-- Tabla responsiva (tarjetas apiladas en móvil < 680px, tabla completa en >= 680px) -->
+  <div class="rd-tabla-card">
     <table class="rd-progreso">
       <thead>
         <tr>
@@ -187,13 +270,15 @@ const repasosAgendados = clases
               data-total-esperado={c.total ?? 0}
               data-aprobada-repo={c.estadoRepo === "Aprobada" ? "1" : "0"}
             >
-              <td>
-                <a class="rd-clase-link" href={`${base}${c.href}`}>
-                  {c.titulo}
-                </a>
-                {c.fase && <span class="rd-clase-fase">{c.fase}</span>}
+              <td data-label="Clase">
+                <div class="rd-clase-info">
+                  <a class="rd-clase-link" href={`${base}${c.href}`}>
+                    {c.titulo}
+                  </a>
+                  {c.fase && <span class="rd-clase-fase">{c.fase}</span>}
+                </div>
               </td>
-              <td>
+              <td data-label="Avance">
                 <div class="rd-celda-avance">
                   <div class="rd-celda-top">
                     <span class="rd-estado-pill" data-estado>
@@ -204,26 +289,30 @@ const repasosAgendados = clases
                     </span>
                   </div>
                   <div class="rd-bar rd-bar-sm" aria-hidden="true">
-                    <div class="rd-bar-fill" data-fila-bar style="width: 0%" />
+                    <div class="rd-bar-fill" data-fila-bar style="transform: scaleX(0)" />
                   </div>
                 </div>
               </td>
-              <td class="rd-celda-meta">
-                {tieneNota ? (
-                  <span class="rd-nota-chip">
-                    {c.notaObtenida}/{c.notaMaxima}
-                  </span>
-                ) : (
-                  <span class="rd-meta-vacio">—</span>
-                )}
-                {c.proximoRepaso && <span class="rd-repaso-chip">Sáb {c.proximoRepaso}</span>}
+              <td class="rd-celda-meta" data-label="Nota / Repaso">
+                <div>
+                  {tieneNota ? (
+                    <span class="rd-nota-chip">
+                      {c.notaObtenida}/{c.notaMaxima}
+                    </span>
+                  ) : (
+                    <span class="rd-meta-vacio">Pendiente</span>
+                  )}
+                  {c.proximoRepaso && <span class="rd-repaso-chip">Sáb {c.proximoRepaso}</span>}
+                </div>
               </td>
-              <td class="rd-celda-check">
-                <input
-                  type="checkbox"
-                  aria-label={`Marcar ${c.titulo} como aprobada`}
-                  data-aprobada
-                />
+              <td class="rd-celda-check" data-label="Aprobada">
+                <label class="rd-check-hit" title={`Marcar ${c.titulo} como aprobada`}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Marcar ${c.titulo} como aprobada`}
+                    data-aprobada
+                  />
+                </label>
               </td>
             </tr>
           );
@@ -232,12 +321,42 @@ const repasosAgendados = clases
     </table>
   </div>
 
-  <!-- Respaldo JSON -->
+  <!-- Respaldo JSON con botones >= 44px e íconos SVG -->
   <div class="rd-respaldo">
     <button type="button" class="rd-respaldo-btn" data-exportar>
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" x2="12" y1="15" y2="3"></line>
+      </svg>
       Exportar avance (JSON)
     </button>
     <label class="rd-respaldo-btn">
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="17 8 12 3 7 8"></polyline>
+        <line x1="12" x2="12" y1="3" y2="15"></line>
+      </svg>
       Importar avance (JSON)
       <input type="file" accept="application/json,.json" data-importar hidden />
     </label>
@@ -249,16 +368,16 @@ const repasosAgendados = clases
   const PREFIX = "roadmap-dev:";
 
   function etapaPorSemana(sem: number): string {
-    if (sem <= 4) return "Etapa calendario: Fase 1 · Lógica y JS";
-    if (sem <= 11) return "Etapa calendario: Fase 2 · Algoritmos";
-    if (sem <= 15) return "Etapa calendario: Fase 3 · Fundamentos web";
-    if (sem <= 21) return "Etapa calendario: Fase 4 · Backend y SQL";
-    if (sem <= 25) return "Etapa calendario: Fase 5 · React";
-    return "Etapa calendario: Fase 6 · Integración y deploy";
+    if (sem <= 4) return "Calendario: Fase 1 · Lógica y JS";
+    if (sem <= 11) return "Calendario: Fase 2 · Algoritmos";
+    if (sem <= 15) return "Calendario: Fase 3 · Fundamentos web";
+    if (sem <= 21) return "Calendario: Fase 4 · Backend y SQL";
+    if (sem <= 25) return "Calendario: Fase 5 · React";
+    return "Calendario: Fase 6 · Integración";
   }
 
   function proximoSabadoTexto(ahora: Date): string {
-    const dia = ahora.getDay(); // 0 dom .. 6 sáb
+    const dia = ahora.getDay();
     const faltan = dia === 6 ? 0 : 6 - dia;
     const sab = new Date(ahora);
     sab.setDate(ahora.getDate() + faltan);
@@ -307,11 +426,12 @@ const repasosAgendados = clases
       const inicio = new Date(`${inicioStr}T00:00:00`);
       const diffDias = Math.max(0, Math.floor((ahora.getTime() - inicio.getTime()) / 86400000));
       const semanaActual = Math.min(semanasTot, Math.floor(diffDias / 7) + 1);
-      const pctSem = Math.min(100, Math.round((semanaActual / semanasTot) * 100));
+      const ratioSem = Math.min(1, semanaActual / semanasTot);
+      const pctSem = Math.round(ratioSem * 100);
 
-      kpiSemana.textContent = `Semana ${semanaActual} / ${semanasTot}`;
+      kpiSemana.textContent = `Sem ${semanaActual} / ${semanasTot}`;
       kpiSemanaPct.textContent = `${pctSem}%`;
-      barSemana.style.width = `${Math.max(3, pctSem)}%`;
+      barSemana.style.transform = `scaleX(${Math.max(0.04, ratioSem)})`;
 
       const horasTxt =
         minutosRepo > 0
@@ -344,7 +464,7 @@ const repasosAgendados = clases
 
     function pintarTodo() {
       const filas = Array.from(root.querySelectorAll<HTMLTableRowElement>("tr[data-clase]"));
-      let totalClases = filas.length;
+      const totalClases = filas.length;
       let aprobadasCount = 0;
       let enCursoCount = 0;
       let listasSinAprobarCount = 0;
@@ -393,18 +513,18 @@ const repasosAgendados = clases
           });
         }
 
-        // Si está aprobada pero no se marcaron checks en este dispositivo, cuenta como completada en su barra
         const hechosEfectivos = estaAprobada ? total : hechos;
         checksHechosGlobal += hechosEfectivos;
         checksTotalesGlobal += total;
 
-        const pctFila = total > 0 ? Math.round((hechosEfectivos / total) * 100) : 0;
+        const ratioFila = total > 0 ? hechosEfectivos / total : 0;
+        const pctFila = Math.round(ratioFila * 100);
         const estadoEl = fila.querySelector<HTMLElement>("[data-estado]")!;
         const fraccionEl = fila.querySelector<HTMLElement>("[data-fraccion]")!;
         const barFila = fila.querySelector<HTMLElement>("[data-fila-bar]")!;
 
         fraccionEl.textContent = `${hechosEfectivos}/${total}`;
-        barFila.style.width = `${pctFila}%`;
+        barFila.style.transform = `scaleX(${ratioFila})`;
         barFila.classList.toggle("rd-bar-ok", estaAprobada || (total > 0 && hechos === total));
 
         let categoriaFiltro: "aprobadas" | "en-curso" | "pendientes" = "pendientes";
@@ -435,7 +555,6 @@ const repasosAgendados = clases
           if (!primeraSinEmpezar) primeraSinEmpezar = { titulo, href };
         }
 
-        // Aplicar filtro activo
         const visible =
           filtroActual === "todas" ||
           (filtroActual === "aprobadas" && categoriaFiltro === "aprobadas") ||
@@ -451,11 +570,11 @@ const repasosAgendados = clases
         mapaFases.set(fase, acumFase);
       });
 
-      // Actualizar KPI 1: Clases aprobadas
-      const pctAprobadas = totalClases > 0 ? Math.round((aprobadasCount / totalClases) * 100) : 0;
+      const ratioAprobadas = totalClases > 0 ? aprobadasCount / totalClases : 0;
+      const pctAprobadas = Math.round(ratioAprobadas * 100);
       kpiAprobadas.textContent = `${aprobadasCount} / ${totalClases}`;
       kpiAprobadasPct.textContent = `${pctAprobadas}%`;
-      barAprobadas.style.width = `${pctAprobadas}%`;
+      barAprobadas.style.transform = `scaleX(${ratioAprobadas})`;
       if (aprobadasCount === totalClases && totalClases > 0) {
         kpiAprobadasSub.textContent = "¡Todas las clases abiertas aprobadas!";
       } else if (listasSinAprobarCount > 0) {
@@ -464,24 +583,21 @@ const repasosAgendados = clases
         kpiAprobadasSub.textContent = `${enCursoCount} en curso · ${pendientesCount} sin empezar`;
       }
 
-      // Actualizar KPI 2: Checklists
-      const pctChecks =
-        checksTotalesGlobal > 0 ? Math.round((checksHechosGlobal / checksTotalesGlobal) * 100) : 0;
+      const ratioChecks = checksTotalesGlobal > 0 ? checksHechosGlobal / checksTotalesGlobal : 0;
+      const pctChecks = Math.round(ratioChecks * 100);
       kpiChecks.textContent = `${checksHechosGlobal} / ${checksTotalesGlobal}`;
       kpiChecksPct.textContent = `${pctChecks}%`;
-      barChecks.style.width = `${pctChecks}%`;
+      barChecks.style.transform = `scaleX(${ratioChecks})`;
       kpiChecksSub.textContent =
         checksHechosGlobal === 0
           ? "Marca tu avance dentro de cada clase"
           : `${checksTotalesGlobal - checksHechosGlobal} pasos restantes en clases abiertas`;
 
-      // Actualizar contadores de filtros
       countTodas.textContent = String(totalClases);
       countCurso.textContent = String(enCursoCount);
       countPendientes.textContent = String(totalClases - aprobadasCount);
       countAprobadas.textContent = String(aprobadasCount);
 
-      // Siguiente acción recomendada
       nextText.textContent = "";
       if (primeraLista) {
         const item = primeraLista as { titulo: string; href: string };
@@ -514,10 +630,10 @@ const repasosAgendados = clases
           "¡Todo lo abierto está aprobado! Pide la siguiente clase del roadmap.";
       }
 
-      // Barras por fase / pista
       fasesList.innerHTML = "";
       mapaFases.forEach((datos, nombreFase) => {
-        const pct = datos.total > 0 ? Math.round((datos.hechos / datos.total) * 100) : 0;
+        const ratio = datos.total > 0 ? datos.hechos / datos.total : 0;
+        const pct = Math.round(ratio * 100);
         const item = document.createElement("div");
         item.className = "rd-fase-row";
 
@@ -538,7 +654,7 @@ const repasosAgendados = clases
         bar.className = "rd-bar rd-bar-sm";
         const fill = document.createElement("div");
         fill.className = pct === 100 ? "rd-bar-fill rd-bar-ok" : "rd-bar-fill";
-        fill.style.width = `${pct}%`;
+        fill.style.transform = `scaleX(${ratio})`;
         bar.append(fill);
 
         item.append(top, bar);
@@ -546,7 +662,6 @@ const repasosAgendados = clases
       });
     }
 
-    // Conectar filtros
     root.querySelectorAll<HTMLButtonElement>("[data-filtro]").forEach((btn) => {
       btn.addEventListener("click", () => {
         filtroActual = btn.dataset.filtro ?? "todas";
@@ -557,7 +672,6 @@ const repasosAgendados = clases
       });
     });
 
-    // Exportar / Importar JSON
     const btnExportar = root.querySelector<HTMLButtonElement>("[data-exportar]");
     const inputImportar = root.querySelector<HTMLInputElement>("[data-importar]");
     const msg = root.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
@@ -615,24 +729,38 @@ const repasosAgendados = clases
   .rd-dashboard {
     display: flex;
     flex-direction: column;
-    gap: 1rem;
-    margin-top: 1rem;
+    gap: 1.1rem;
+    margin-top: 1.1rem;
   }
 
-  /* Tarjetas KPI */
+  /* Bento Grid: Tarjetas KPI */
   .rd-kpi-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
-    gap: 0.75rem;
+    gap: 0.85rem;
   }
   .rd-kpi-card {
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.6rem;
-    background: var(--sl-color-bg-nav);
+    gap: 0.55rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    transition:
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .rd-kpi-card:hover {
+    border-color: var(--rd-border-strong);
+    box-shadow: var(--rd-shadow-md);
+  }
+  .rd-kpi-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
   .rd-kpi-label {
     font-size: var(--sl-text-xs);
@@ -641,6 +769,25 @@ const repasosAgendados = clases
     color: var(--sl-color-gray-3);
     font-weight: 600;
   }
+  .rd-kpi-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.5rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    flex-shrink: 0;
+  }
+  .rd-kpi-icon-ok {
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+  }
+  .rd-kpi-icon-amber {
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+  }
   .rd-kpi-main {
     display: flex;
     align-items: baseline;
@@ -648,35 +795,37 @@ const repasosAgendados = clases
     gap: 0.5rem;
   }
   .rd-kpi-val {
-    font-size: var(--sl-text-xl);
+    font-family: var(--sl-font-mono);
+    font-size: 1.4rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--sl-color-white);
   }
   .rd-kpi-badge {
+    font-family: var(--sl-font-mono);
     font-size: var(--sl-text-xs);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-    padding: 0.12rem 0.45rem;
+    padding: 0.14rem 0.5rem;
     border-radius: 999px;
     background: var(--sl-color-accent-low);
     color: var(--sl-color-accent-high);
   }
   .rd-kpi-badge.alerta {
-    background: var(--sl-color-orange-low);
-    color: var(--sl-color-orange-high);
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
   }
   .rd-kpi-sub {
     font-size: var(--sl-text-xs);
     color: var(--sl-color-gray-2);
-    line-height: 1.35;
+    line-height: 1.4;
   }
 
-  /* Barras de progreso */
+  /* Barras de progreso aceleradas por GPU (transform: scaleX) */
   .rd-bar {
     width: 100%;
     height: 0.45rem;
-    background: var(--sl-color-gray-6);
+    background: var(--sl-color-gray-5);
     border-radius: 999px;
     overflow: hidden;
   }
@@ -684,52 +833,62 @@ const repasosAgendados = clases
     height: 0.35rem;
   }
   .rd-bar-fill {
+    width: 100%;
     height: 100%;
     background: var(--sl-color-accent);
-    border-radius: 999px;
-    transition: width 0.25s ease;
+    transform-origin: left center;
+    transition: transform 240ms ease;
   }
   .rd-bar-ok {
-    background: var(--sl-color-green);
+    background: var(--rd-emerald);
   }
   .rd-bar-info {
-    background: var(--sl-color-accent-high);
+    background: var(--sl-color-text-accent);
   }
 
-  /* Caja de siguiente acción */
+  /* Banner de siguiente foco */
   .rd-next-box {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.7rem 0.95rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--sl-color-accent);
+    gap: 0.7rem;
+    padding: 0.85rem 1.05rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border-strong);
     background: var(--sl-color-accent-low);
     font-size: var(--sl-text-sm);
+    box-shadow: var(--rd-shadow-sm);
   }
   .rd-next-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
     font-size: var(--sl-text-xs);
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    padding: 0.15rem 0.5rem;
-    border-radius: 0.3rem;
+    padding: 0.22rem 0.6rem;
+    border-radius: 0.375rem;
     background: var(--sl-color-text-accent);
     color: var(--sl-color-black);
   }
+  .rd-next-text {
+    color: var(--sl-color-gray-1);
+  }
   .rd-next-text :global(a) {
-    font-weight: 600;
-    color: var(--sl-color-white);
+    font-weight: 700;
+    color: var(--sl-color-accent-high);
     text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* Avance por fase */
   .rd-fases-box {
-    padding: 0.85rem 1rem;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.6rem;
-    background: var(--sl-color-bg-nav);
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
   }
   .rd-fases-header {
     display: flex;
@@ -737,11 +896,11 @@ const repasosAgendados = clases
     justify-content: space-between;
     align-items: baseline;
     gap: 0.5rem;
-    margin-bottom: 0.65rem;
+    margin-bottom: 0.8rem;
   }
   .rd-fases-title {
     font-size: var(--sl-text-sm);
-    font-weight: 600;
+    font-weight: 700;
     color: var(--sl-color-white);
   }
   .rd-fases-hint {
@@ -751,12 +910,12 @@ const repasosAgendados = clases
   .rd-fases-list {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
+    gap: 0.75rem;
   }
   .rd-fases-list :global(.rd-fase-row) {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.3rem;
   }
   .rd-fases-list :global(.rd-fase-top) {
     display: flex;
@@ -767,28 +926,38 @@ const repasosAgendados = clases
   }
   .rd-fases-list :global(.rd-fase-name) {
     font-weight: 600;
-    color: var(--sl-color-text);
+    color: var(--sl-color-gray-1);
   }
   .rd-fases-list :global(.rd-fase-meta) {
+    font-family: var(--sl-font-mono);
     color: var(--sl-color-gray-2);
     font-variant-numeric: tabular-nums;
   }
 
-  /* Filtros */
+  /* Filtros táctiles (>= 44px de alto, gap >= 8px) */
   .rd-filtros {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    gap: 0.5rem;
   }
   .rd-filtro {
     cursor: pointer;
+    min-height: 2.75rem; /* 44px */
+    padding: 0.4rem 0.9rem;
     font-size: var(--sl-text-xs);
     font-weight: 600;
-    padding: 0.3rem 0.7rem;
     border-radius: 999px;
-    border: 1px solid var(--sl-color-gray-5);
-    background: transparent;
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
     color: var(--sl-color-gray-2);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease,
+      color 160ms ease;
+  }
+  .rd-filtro:hover {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
   }
   .rd-filtro.activo {
     background: var(--sl-color-text-accent);
@@ -796,9 +965,13 @@ const repasosAgendados = clases
     color: var(--sl-color-black);
   }
 
-  /* Tabla */
-  .rd-tabla-wrap {
-    overflow-x: auto;
+  /* Tabla / Tarjetas responsivas */
+  .rd-tabla-card {
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
   }
   .rd-progreso {
     width: 100%;
@@ -806,16 +979,24 @@ const repasosAgendados = clases
   }
   .rd-progreso th,
   .rd-progreso td {
-    border-bottom: 1px solid var(--sl-color-gray-5);
-    padding: 0.6rem 0.5rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    padding: 0.75rem 0.9rem;
     text-align: left;
     vertical-align: middle;
   }
+  .rd-progreso tbody tr:last-child td {
+    border-bottom: none;
+  }
+  .rd-progreso tbody tr:hover {
+    background: var(--rd-surface-hover);
+  }
   .rd-progreso th {
+    background: var(--rd-surface-elevated);
     font-size: var(--sl-text-xs);
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     color: var(--sl-color-gray-3);
+    font-weight: 600;
   }
   .rd-clase-link {
     display: block;
@@ -830,13 +1011,13 @@ const repasosAgendados = clases
     display: block;
     font-size: var(--sl-text-xs);
     color: var(--sl-color-gray-3);
-    margin-top: 0.1rem;
+    margin-top: 0.15rem;
   }
   .rd-celda-avance {
-    min-width: 10rem;
+    min-width: 10.5rem;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
+    gap: 0.35rem;
   }
   .rd-celda-top {
     display: flex;
@@ -850,13 +1031,14 @@ const repasosAgendados = clases
     color: var(--sl-color-gray-2);
   }
   .rd-estado-pill[data-tono="ok"] {
-    color: var(--sl-color-green-high);
+    color: var(--rd-emerald-text);
   }
   .rd-estado-pill[data-tono="lista"],
   .rd-estado-pill[data-tono="curso"] {
     color: var(--sl-color-accent-high);
   }
   .rd-estado-num {
+    font-family: var(--sl-font-mono);
     font-variant-numeric: tabular-nums;
     color: var(--sl-color-gray-3);
   }
@@ -866,49 +1048,132 @@ const repasosAgendados = clases
   }
   .rd-nota-chip {
     display: inline-block;
+    font-family: var(--sl-font-mono);
     font-weight: 700;
-    padding: 0.1rem 0.45rem;
-    border-radius: 0.3rem;
-    background: var(--sl-color-green-low);
-    color: var(--sl-color-green-high);
-    margin-right: 0.3rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+    margin-right: 0.35rem;
   }
   .rd-repaso-chip {
     display: inline-block;
-    padding: 0.1rem 0.45rem;
-    border-radius: 0.3rem;
-    background: var(--sl-color-orange-low);
-    color: var(--sl-color-orange-high);
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
   }
   .rd-meta-vacio {
-    color: var(--sl-color-gray-4);
+    color: var(--sl-color-gray-3);
   }
   .rd-celda-check {
     text-align: center;
   }
+  .rd-check-hit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem; /* 44x44px objetivo táctil */
+    min-height: 2.75rem;
+    cursor: pointer;
+  }
   .rd-progreso input[type="checkbox"] {
-    width: 1.2rem;
-    height: 1.2rem;
+    width: 1.25rem;
+    height: 1.25rem;
     accent-color: var(--sl-color-accent);
     cursor: pointer;
   }
 
-  /* Respaldo JSON */
+  /* Móvil (< 680px): tarjetas apiladas sin scroll horizontal */
+  @media (max-width: 680px) {
+    .rd-progreso thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+    .rd-progreso,
+    .rd-progreso tbody,
+    .rd-progreso tr,
+    .rd-progreso td {
+      display: block;
+      width: 100%;
+    }
+    .rd-progreso tr[hidden] {
+      display: none;
+    }
+    .rd-progreso tr {
+      padding: 0.75rem 0.9rem;
+      border-bottom: 1px solid var(--rd-border);
+    }
+    .rd-progreso tr:last-child {
+      border-bottom: none;
+    }
+    .rd-progreso td {
+      border-bottom: none;
+      padding: 0.35rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .rd-progreso td[data-label="Clase"] {
+      display: block;
+      padding-bottom: 0.45rem;
+    }
+    .rd-progreso td[data-label="Avance"] {
+      display: block;
+    }
+    .rd-celda-avance {
+      min-width: 0;
+      width: 100%;
+    }
+    .rd-progreso td[data-label="Nota / Repaso"]::before,
+    .rd-progreso td[data-label="Aprobada"]::before {
+      content: attr(data-label);
+      font-size: var(--sl-text-xs);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--sl-color-gray-3);
+    }
+    .rd-check-hit {
+      justify-content: flex-end;
+    }
+  }
+
+  /* Respaldo JSON (>= 44px táctil) */
   .rd-respaldo {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    margin-top: 0.25rem;
+    gap: 0.65rem;
   }
   .rd-respaldo-btn {
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem; /* 44px */
+    padding: 0.45rem 0.95rem;
     font-size: var(--sl-text-sm);
-    padding: 0.35rem 0.75rem;
-    border-radius: 0.375rem;
-    border: 1px solid var(--sl-color-gray-4);
-    background: var(--sl-color-bg-nav);
-    color: var(--sl-color-text);
+    font-weight: 500;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-1);
+    box-shadow: var(--rd-shadow-sm);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  .rd-respaldo-btn:hover {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
   }
   .rd-respaldo-msg {
     font-size: var(--sl-text-sm);

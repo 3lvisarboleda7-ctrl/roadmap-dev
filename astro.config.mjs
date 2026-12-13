@@ -45,6 +45,18 @@ export default defineConfig({
       lastUpdated: true,
       customCss: ["./src/styles/global.css"],
       head: [
+        { tag: "link", attrs: { rel: "preconnect", href: "https://fonts.googleapis.com" } },
+        {
+          tag: "link",
+          attrs: { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
+        },
+        {
+          tag: "link",
+          attrs: {
+            rel: "stylesheet",
+            href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap",
+          },
+        },
         { tag: "link", attrs: { rel: "manifest", href: `${BASE}manifest.webmanifest` } },
         { tag: "meta", attrs: { name: "theme-color", content: "#4f46e5" } },
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${BASE}icons/icon-192.png` } },
@@ -134,6 +146,22 @@ export default defineConfig({
         // @vite-pwa/astro ya incluye manifest.webmanifest y manifest.icons automáticamente
         globPatterns: ["**/*.{html,js,css,svg,png,webp,ico,txt,woff2,json}"],
         globIgnores: ["icons/icon-*.png"],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+            handler: "StaleWhileRevalidate",
+            options: { cacheName: "google-fonts-stylesheets" },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: "CacheFirst",
+            options: {
+              cacheName: "google-fonts-webfonts",
+              expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
     }),
   ],
