@@ -61,7 +61,7 @@ roadmap-dev/
 │   │   ├── fase-1/ … fase-6/   ← index.mdx (resumen) + clase-NN.mdx
 │   │   ├── entrevistas/        ← pista paralela: simulacros y proyectos de defensa
 │   │   └── aws/                ← pista paralela cloud
-│   ├── components/             ← Checklist, Cronometro, ProgresoLocal, Respuesta
+│   ├── components/             ← Checklist, Cronometro, Mascota, ProgresoLocal, Respuesta
 │   ├── assets/                 ← logo
 │   └── styles/global.css       ← Tailwind + estilos propios
 ├── public/                     ← favicon e íconos de la PWA
@@ -124,7 +124,7 @@ Nunca hagas push directo a `main` ni merge de un PR: eso lo hace Elvis.
 - **Encabezados:** `## Bloque N · Concepto`, `### Predice la salida (en papel, N min)`, `### Ejercicios`. Títulos de clase: `Clase NN · Tema`.
 - **Formato de ejercicio:** `- [Nombre](enlace) · sitio · N min` para fuentes libres; `- **nombreFuncion (N min).** enunciado` para los propios.
 - **Diagramas:** siempre Mermaid en un bloque ` ```mermaid `. Nada de imágenes de diagramas.
-- **Componentes de Starlight** (de `@astrojs/starlight/components`): `Aside` para notas y advertencias, `Steps` para pasos, `Tabs`/`TabItem` para variantes, `Card`/`LinkCard` para accesos. Propios: `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`.
+- **Componentes de Starlight** (de `@astrojs/starlight/components`): `Aside` para notas y advertencias, `Steps` para pasos, `Tabs`/`TabItem` para variantes, `Card`/`LinkCard` para accesos. Propios: `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`, `Mascota` (global vía `FooterConMascota`).
 - **Enlaces internos:** absolutos con la base, por ejemplo `/roadmap-dev/fase-1/clase-01/`, con barra final. El validador de enlaces falla el build si alguno está roto.
 - **MDX:** las llaves `{ }` fuera de bloques de código se leen como JavaScript. Escríbelas dentro de backticks.
 - Ejemplos de código en JavaScript moderno, con comentarios en español.

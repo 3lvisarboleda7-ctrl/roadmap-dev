@@ -37,7 +37,7 @@ flowchart LR
 | `src/content/docs/fase-1/` … `fase-6/` | `index.mdx` con el resumen de la fase y una `clase-NN.mdx` por clase                 |
 | `src/content/docs/entrevistas/`        | Pista paralela de entrevistas: simulacros y proyectos de defensa (Proyectos 01 y 02) |
 | `src/content/docs/aws/`                | Pista paralela cloud: cursos de AWS y mini proyecto                                  |
-| `src/components/`                      | `Respuesta`, `Checklist`, `ProgresoLocal` (con respaldo JSON) y `Cronometro`         |
+| `src/components/`                      | `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro` y `Mascota` (global)         |
 | `templates/clase.mdx`                  | Plantilla para cada clase nueva (no se publica)                                      |
 | `docs/`                                | Documentación del proyecto (no se publica)                                           |
 | `public/`                              | Favicon e íconos de la app instalable                                                |

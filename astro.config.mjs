@@ -43,6 +43,9 @@ export default defineConfig({
         baseUrl: `https://github.com/${GITHUB_USER}/${REPO}/edit/main/`,
       },
       lastUpdated: true,
+      components: {
+        Footer: "./src/components/FooterConMascota.astro",
+      },
       customCss: ["./src/styles/global.css"],
       head: [
         { tag: "link", attrs: { rel: "preconnect", href: "https://fonts.googleapis.com" } },

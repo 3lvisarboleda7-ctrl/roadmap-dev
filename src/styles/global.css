@@ -35,6 +35,9 @@
   --sl-color-hairline: rgba(148, 163, 184, 0.14);
   --sl-color-hairline-light: rgba(148, 163, 184, 0.18);
 
+  --sl-sidebar-width: 16rem;
+  --sl-content-width: 60rem;
+
   /* Tokens propios del cuaderno */
   --rd-surface: #111827;
   --rd-surface-elevated: #162033;
@@ -233,6 +236,25 @@ header.header {
 
 .sl-markdown-content table:not(.rd-progreso) tr:last-child td {
   border-bottom: none;
+}
+
+/* Compactar panel derecho "En esta página" y dar más aire al contenido central */
+@media (min-width: 72rem) {
+  .right-sidebar-container {
+    width: 13.5rem !important;
+    flex-shrink: 0;
+  }
+  .right-sidebar {
+    width: 13.5rem !important;
+  }
+  [data-has-sidebar][data-has-toc] .main-pane {
+    --sl-content-margin-inline: auto !important;
+    width: calc(100% - 13.5rem) !important;
+  }
+  .right-sidebar-panel {
+    padding: 1rem 0.85rem !important;
+    font-size: var(--sl-text-xs);
+  }
 }
 
 /* Diagramas Mermaid enmarcados y legibles en móvil */
