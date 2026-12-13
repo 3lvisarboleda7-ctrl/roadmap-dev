@@ -24,7 +24,7 @@ interface Props {
   semanasTotales?: number;
 }
 
-const { clases, fechaInicio = "2026-12-13", semanasTotales = 29 } = Astro.props;
+const { clases, fechaInicio = "2026-12-19", semanasTotales = 29 } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const minutosRegistrados = clases.reduce((acc, c) => acc + (c.minutosUsados ?? 0), 0);
@@ -360,6 +360,23 @@ const repasosAgendados = clases
       Importar avance (JSON)
       <input type="file" accept="application/json,.json" data-importar hidden />
     </label>
+    <button type="button" class="rd-respaldo-btn rd-respaldo-reset" data-reiniciar-todo>
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </svg>
+      Reiniciar datos locales
+    </button>
     <span class="rd-respaldo-msg" data-respaldo-msg aria-live="polite"></span>
   </div>
 </div>
@@ -367,9 +384,11 @@ const repasosAgendados = clases
 <script>
   import {
     PREFIX,
+    diasHastaInicio,
     emitirCambio,
     mostrarFlotanteXP,
-    registrarAccionEntrenamiento,
+    registrarItemReversible,
+    reiniciarProgresoLocal,
   } from "../scripts/gamificacion";
 
   function etapaPorSemana(sem: number): string {
@@ -424,25 +443,33 @@ const repasosAgendados = clases
 
     function actualizarCalendario() {
       const ahora = new Date();
-      const inicioStr = root.dataset.fechaInicio ?? "2026-12-13";
+      const inicioStr = root.dataset.fechaInicio ?? "2026-12-19";
       const semanasTot = Math.max(1, Number(root.dataset.semanasTotales ?? 29));
       const minutosRepo = Number(root.dataset.minutosRepo ?? 0);
-
-      const inicio = new Date(`${inicioStr}T00:00:00`);
-      const diffDias = Math.max(0, Math.floor((ahora.getTime() - inicio.getTime()) / 86400000));
-      const semanaActual = Math.min(semanasTot, Math.floor(diffDias / 7) + 1);
-      const ratioSem = Math.min(1, semanaActual / semanasTot);
-      const pctSem = Math.round(ratioSem * 100);
-
-      kpiSemana.textContent = `Sem ${semanaActual} / ${semanasTot}`;
-      kpiSemanaPct.textContent = `${pctSem}%`;
-      barSemana.style.transform = `scaleX(${Math.max(0.04, ratioSem)})`;
+      const diasFaltan = diasHastaInicio(inicioStr, ahora);
 
       const horasTxt =
         minutosRepo > 0
           ? `${Math.floor(minutosRepo / 60)} h ${minutosRepo % 60} min corregidos`
           : "0 h corregidas aún";
-      kpiTiempoSub.textContent = `${etapaPorSemana(semanaActual)} · ${horasTxt}`;
+
+      if (diasFaltan > 0) {
+        kpiSemana.textContent = "Inicia sáb 19 dic";
+        kpiSemanaPct.textContent = `Faltan ${diasFaltan}d`;
+        barSemana.style.transform = "scaleX(0)";
+        kpiTiempoSub.textContent = `Plan de ${semanasTot} semanas (~10 h/sem) · ${horasTxt}`;
+      } else {
+        const inicio = new Date(`${inicioStr}T00:00:00`);
+        const diffDias = Math.max(0, Math.floor((ahora.getTime() - inicio.getTime()) / 86400000));
+        const semanaActual = Math.min(semanasTot, Math.floor(diffDias / 7) + 1);
+        const ratioSem = Math.min(1, semanaActual / semanasTot);
+        const pctSem = Math.round(ratioSem * 100);
+
+        kpiSemana.textContent = `Sem ${semanaActual} / ${semanasTot}`;
+        kpiSemanaPct.textContent = `${pctSem}%`;
+        barSemana.style.transform = `scaleX(${Math.max(0.04, ratioSem)})`;
+        kpiTiempoSub.textContent = `${etapaPorSemana(semanaActual)} · ${horasTxt}`;
+      }
 
       let repasos: Array<{ titulo: string; fecha: string }> = [];
       try {
@@ -513,12 +540,9 @@ const repasosAgendados = clases
         if (checkAprobada.dataset.listo !== "1") {
           checkAprobada.dataset.listo = "1";
           checkAprobada.addEventListener("change", () => {
-            localStorage.setItem(keyAprobada, checkAprobada.checked ? "1" : "0");
+            registrarItemReversible(`aprobada:${id}`, checkAprobada.checked, true);
             if (checkAprobada.checked) {
-              registrarAccionEntrenamiento(0, true);
               mostrarFlotanteXP(checkAprobada, "+100 XP");
-            } else {
-              emitirCambio("unapprove");
             }
             pintarTodo();
           });
@@ -685,7 +709,18 @@ const repasosAgendados = clases
 
     const btnExportar = root.querySelector<HTMLButtonElement>("[data-exportar]");
     const inputImportar = root.querySelector<HTMLInputElement>("[data-importar]");
+    const btnReiniciarTodo = root.querySelector<HTMLButtonElement>("[data-reiniciar-todo]");
     const msg = root.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
+
+    btnReiniciarTodo?.addEventListener("click", () => {
+      const ok = window.confirm(
+        "¿Reiniciar casillas marcadas, racha, XP y pistas desbloqueadas en este navegador?",
+      );
+      if (!ok) return;
+      reiniciarProgresoLocal();
+      pintarTodo();
+      if (msg) msg.textContent = "Progreso local reiniciado a cero.";
+    });
 
     btnExportar?.addEventListener("click", () => {
       const datos: Record<string, string> = {};
@@ -1186,6 +1221,12 @@ const repasosAgendados = clases
   .rd-respaldo-btn:hover {
     background: var(--rd-surface-hover);
     border-color: var(--rd-border-strong);
+  }
+  .rd-respaldo-reset {
+    color: var(--sl-color-gray-3);
+  }
+  .rd-respaldo-reset:hover {
+    color: var(--sl-color-white);
   }
   .rd-respaldo-msg {
     font-size: var(--sl-text-sm);

@@ -392,7 +392,7 @@
     mostrarFlotanteXP,
     obtenerNivel,
     obtenerRacha,
-    registrarAccionEntrenamiento,
+    registrarBonoEntrenamiento,
     sonarEfecto,
   } from "../scripts/gamificacion";
 
@@ -734,7 +734,7 @@
       limpiarRetoTimer();
       btnRetoOk.disabled = true;
       btnRetoOk.textContent = "¡+5 XP ganados! Otro reto →";
-      registrarAccionEntrenamiento(5, true);
+      registrarBonoEntrenamiento(5);
       sonarEfecto("celebrar");
       mostrarFlotanteXP(btnRetoOk, "+5 XP");
       ponerProp("celebrate");
@@ -940,7 +940,7 @@
           m.target.dataset.mascotaAvisada !== "1"
         ) {
           m.target.dataset.mascotaAvisada = "1";
-          registrarAccionEntrenamiento(10, true);
+          registrarBonoEntrenamiento(10);
           mostrarFlotanteXP(m.target, "+10 XP");
           if (!dormida) {
             saltar();

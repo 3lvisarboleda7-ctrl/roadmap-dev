@@ -62,12 +62,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 </div>
 
 <script>
-  import {
-    PREFIX,
-    emitirCambio,
-    mostrarFlotanteXP,
-    registrarAccionEntrenamiento,
-  } from "../scripts/gamificacion";
+  import { PREFIX, mostrarFlotanteXP, registrarItemReversible } from "../scripts/gamificacion";
 
   document.querySelectorAll<HTMLDivElement>("[data-checklist-box]").forEach((contenedor) => {
     if (contenedor.dataset.listo === "1") return;
@@ -104,19 +99,25 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
     }
 
     boxes.forEach((box) => {
-      const key = `${PREFIX}check:${box.dataset.key}`;
-      box.checked = localStorage.getItem(key) === "1";
+      const claveRelativa = `check:${box.dataset.key}`;
+      box.checked = localStorage.getItem(`${PREFIX}${claveRelativa}`) === "1";
       box.addEventListener("change", () => {
+        registrarItemReversible(claveRelativa, box.checked, false);
         if (box.checked) {
-          localStorage.setItem(key, "1");
-          registrarAccionEntrenamiento(0, true);
           mostrarFlotanteXP(box, "+15 XP");
-        } else {
-          localStorage.removeItem(key);
-          emitirCambio("uncheck");
         }
         actualizarEstado();
       });
+    });
+
+    window.addEventListener("roadmap:gamificacion", (e) => {
+      const motivo = (e as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "reset" || motivo === "import") {
+        boxes.forEach((box) => {
+          box.checked = localStorage.getItem(`${PREFIX}check:${box.dataset.key}`) === "1";
+        });
+        actualizarEstado();
+      }
     });
 
     actualizarEstado();

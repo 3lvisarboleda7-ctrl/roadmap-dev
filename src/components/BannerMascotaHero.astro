@@ -104,7 +104,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 </section>
 
 <script>
-  import { PREFIX, obtenerNivel, obtenerRacha } from "../scripts/gamificacion";
+  import {
+    FECHA_INICIO_OFICIAL,
+    PREFIX,
+    diasHastaInicio,
+    obtenerNivel,
+    obtenerRacha,
+  } from "../scripts/gamificacion";
 
   const RUTAS_CLASES = [
     { id: "clase-00", titulo: "Clase 00 · Diagnóstico", href: "/diagnostico/clase-00/", total: 5 },
@@ -173,6 +179,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         elCta.textContent = `Ir a ${sig.titulo} →`;
       }
 
+      const faltanInicio = diasHastaInicio(FECHA_INICIO_OFICIAL);
       if (metaCumplida) {
         elFrase.textContent = `¡Imparable! Ya cumpliste la meta de hoy y tu racha va en ${racha.actual} día(s). ¿Sumamos un paso extra?`;
       } else if (racha.activoHoy) {
@@ -180,6 +187,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         elFrase.textContent = `¡Racha encendida! Solo te falta(n) ${faltan} paso(s) para coronar tu meta diaria.`;
       } else if (racha.actual > 0) {
         elFrase.textContent = `¡Cuidado con tu racha de ${racha.actual} día(s)! Haz un paso o reto oral hoy antes de medianoche.`;
+      } else if (faltanInicio > 0) {
+        elFrase.textContent = `Arrancamos oficialmente el sábado 19 de diciembre (faltan ${faltanInicio} días). Todo está en cero y listo para tu Diagnóstico.`;
       } else {
         elFrase.textContent = `¡Empecemos hoy! Marca tu primer avance o lanza un reto oral de 30s con Clawd para abrir tu racha.`;
       }

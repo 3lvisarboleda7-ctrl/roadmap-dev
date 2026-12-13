@@ -1,14 +1,21 @@
 /**
  * Motor compartido de gamificación estilo Duolingo para Roadmap Fullstack.
- * - Todas las claves usan el prefijo "roadmap-dev:" para que el respaldo Exportar/Importar JSON
- *   sincronice automáticamente la racha, los XP y las preferencias entre PC y celular.
+ * - La racha diaria y los pasos de hoy se derivan directamente de los ítems actualmente marcados
+ *   más los bonos ganados: si marcas y desmarcas una casilla de prueba, la racha y los pasos
+ *   se revierten de inmediato sin dejar días ni pasos fantasma.
+ * - Todas las claves usan el prefijo "roadmap-dev:" para viajar en el respaldo Exportar/Importar JSON.
  */
 
 export const PREFIX = "roadmap-dev:";
-const KEY_DIAS = `${PREFIX}dias-activos`;
-const KEY_XP_BONUS = `${PREFIX}xp-bonus`;
+export const FECHA_INICIO_OFICIAL = "2026-12-19";
+const KEY_BONOS = `${PREFIX}bonos-xp`;
 const KEY_MUTE = `${PREFIX}sonido-mute`;
 export const META_PASOS_DIARIA = 3;
+
+interface BonoRegistro {
+  fecha: string;
+  xp: number;
+}
 
 export interface NivelInfo {
   nivel: number;
@@ -44,7 +51,7 @@ const NIVELES: Array<{ min: number; titulo: string }> = [
   { min: 1100, titulo: "Listo para Pizarra" },
 ];
 
-/** Fecha local YYYY-MM-DD (respeta zona horaria local del dispositivo, ej. Lima). */
+/** Fecha local YYYY-MM-DD (respeta zona horaria local del dispositivo). */
 export function fechaLocalISO(d = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -52,13 +59,36 @@ export function fechaLocalISO(d = new Date()): string {
   return `${y}-${m}-${day}`;
 }
 
-function leerDiasActivos(): string[] {
+/** Limpia claves heredadas no reversibles de versiones previas para evitar rachas fantasma. */
+function limpiarClavesHeredadas(): void {
+  if (typeof localStorage === "undefined") return;
+  const borrar: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k) continue;
+    if (
+      k === `${PREFIX}dias-activos` ||
+      k === `${PREFIX}xp-bonus` ||
+      k.startsWith(`${PREFIX}pasos:`)
+    ) {
+      borrar.push(k);
+    }
+  }
+  borrar.forEach((k) => localStorage.removeItem(k));
+}
+
+limpiarClavesHeredadas();
+
+function leerBonos(): BonoRegistro[] {
   try {
-    const raw = localStorage.getItem(KEY_DIAS);
+    const raw = localStorage.getItem(KEY_BONOS);
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return Array.from(new Set(arr.filter((x): x is string => typeof x === "string"))).sort();
+    return arr.filter(
+      (b): b is BonoRegistro =>
+        b && typeof b === "object" && typeof b.fecha === "string" && typeof b.xp === "number",
+    );
   } catch {
     return [];
   }
@@ -76,21 +106,104 @@ export function alternarSilencio(): boolean {
   return nuevo;
 }
 
-/** Suma XP total combinando checks hechos (15 XP), clases aprobadas (100 XP) y bonos (retos/cronómetro). */
-export function calcularXPTotal(): number {
+/**
+ * Marca o desmarca un ítem reversible (check o clase aprobada).
+ * Al desmarcar se elimina su registro de fecha para que no deje racha ni pasos de prueba.
+ */
+export function registrarItemReversible(
+  claveRelativa: string,
+  marcado: boolean,
+  guardarCeroAlDesmarcar = false,
+): void {
+  const keyEstado = `${PREFIX}${claveRelativa}`;
+  const keyFecha = `${PREFIX}fecha:${claveRelativa}`;
+
+  if (marcado) {
+    localStorage.setItem(keyEstado, "1");
+    if (!localStorage.getItem(keyFecha)) {
+      localStorage.setItem(keyFecha, fechaLocalISO());
+    }
+  } else {
+    if (guardarCeroAlDesmarcar) localStorage.setItem(keyEstado, "0");
+    else localStorage.removeItem(keyEstado);
+    localStorage.removeItem(keyFecha);
+  }
+  emitirCambio(marcado ? "check" : "uncheck");
+}
+
+/** Registra un bono puntual (ej. reto oral de 30s o cronómetro completado). */
+export function registrarBonoEntrenamiento(xpBonus: number): void {
+  if (xpBonus <= 0) return;
+  const bonos = leerBonos();
+  bonos.push({ fecha: fechaLocalISO(), xp: xpBonus });
+  localStorage.setItem(KEY_BONOS, JSON.stringify(bonos));
+  emitirCambio("bono");
+}
+
+/** Borra todo el progreso local de prueba (casillas, aprobadas, bonos y pistas desbloqueadas). */
+export function reiniciarProgresoLocal(): void {
+  const conservar = new Set([KEY_MUTE, `${PREFIX}mascota-dormida`]);
+  const borrar: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(PREFIX) && !conservar.has(k)) {
+      // Conservar únicamente los totales estructurales de cada checklist en la página actual
+      if (!k.startsWith(`${PREFIX}total:`)) {
+        borrar.push(k);
+      }
+    }
+  }
+  borrar.forEach((k) => localStorage.removeItem(k));
+  emitirCambio("reset");
+}
+
+/** Recolecta en una sola pasada XP real, fechas con actividad real vigente y pasos hechos hoy. */
+function recolectarActividadReal(hoyIso: string): {
+  xpTotal: number;
+  fechasActivas: string[];
+  pasosHoy: number;
+} {
   let checks = 0;
   let aprobadas = 0;
+  let pasosHoy = 0;
+  const setFechas = new Set<string>();
+
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (!k) continue;
+
     if (k.startsWith(`${PREFIX}check:`) && localStorage.getItem(k) === "1") {
       checks++;
+      const rel = k.slice(PREFIX.length);
+      const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
+      setFechas.add(fecha);
+      if (fecha === hoyIso) pasosHoy++;
     } else if (k.startsWith(`${PREFIX}aprobada:`) && localStorage.getItem(k) === "1") {
       aprobadas++;
+      const rel = k.slice(PREFIX.length);
+      const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
+      setFechas.add(fecha);
+      if (fecha === hoyIso) pasosHoy++;
     }
   }
-  const bonus = Math.max(0, Number(localStorage.getItem(KEY_XP_BONUS) ?? "0") || 0);
-  return checks * 15 + aprobadas * 100 + bonus;
+
+  const bonos = leerBonos();
+  let xpBonus = 0;
+  for (const b of bonos) {
+    xpBonus += b.xp;
+    setFechas.add(b.fecha);
+    if (b.fecha === hoyIso) pasosHoy++;
+  }
+
+  return {
+    xpTotal: checks * 15 + aprobadas * 100 + xpBonus,
+    fechasActivas: Array.from(setFechas).sort(),
+    pasosHoy,
+  };
+}
+
+export function calcularXPTotal(): number {
+  return recolectarActividadReal(fechaLocalISO()).xpTotal;
 }
 
 export function obtenerNivel(): NivelInfo {
@@ -123,27 +236,6 @@ export function obtenerNivel(): NivelInfo {
   };
 }
 
-/** Registra una acción de entrenamiento hoy y opcionalmente suma XP bonus. */
-export function registrarAccionEntrenamiento(xpBonus = 0, sumarPasoHoy = true): void {
-  const hoy = fechaLocalISO();
-  const dias = leerDiasActivos();
-  if (!dias.includes(hoy)) {
-    dias.push(hoy);
-    dias.sort();
-    localStorage.setItem(KEY_DIAS, JSON.stringify(dias));
-  }
-  if (sumarPasoHoy) {
-    const keyPasos = `${PREFIX}pasos:${hoy}`;
-    const actuales = Math.max(0, Number(localStorage.getItem(keyPasos) ?? "0") || 0);
-    localStorage.setItem(keyPasos, String(actuales + 1));
-  }
-  if (xpBonus > 0) {
-    const actualBonus = Math.max(0, Number(localStorage.getItem(KEY_XP_BONUS) ?? "0") || 0);
-    localStorage.setItem(KEY_XP_BONUS, String(actualBonus + xpBonus));
-  }
-  emitirCambio("accion");
-}
-
 function diferenciaDias(isoA: string, isoB: string): number {
   const a = new Date(`${isoA}T00:00:00`);
   const b = new Date(`${isoB}T00:00:00`);
@@ -157,12 +249,10 @@ export function obtenerRacha(): RachaInfo {
   ayerDate.setDate(ahora.getDate() - 1);
   const ayer = fechaLocalISO(ayerDate);
 
-  const dias = leerDiasActivos();
+  const { fechasActivas: dias, pasosHoy } = recolectarActividadReal(hoy);
   const setDias = new Set(dias);
   const activoHoy = setDias.has(hoy);
-  const pasosHoy = Math.max(0, Number(localStorage.getItem(`${PREFIX}pasos:${hoy}`) ?? "0") || 0);
 
-  // Mejor racha histórica
   let mejor = 0;
   let corrida = 0;
   for (let i = 0; i < dias.length; i++) {
@@ -174,7 +264,6 @@ export function obtenerRacha(): RachaInfo {
     if (corrida > mejor) mejor = corrida;
   }
 
-  // Racha vigente (cuenta si entrenó hoy o ayer, igual que Duolingo antes de medianoche)
   let actual = 0;
   if (activoHoy || setDias.has(ayer)) {
     const cursor = new Date(`${activoHoy ? hoy : ayer}T00:00:00`);
@@ -184,9 +273,8 @@ export function obtenerRacha(): RachaInfo {
     }
   }
 
-  // Semana actual (Lunes a Domingo)
   const letras = ["L", "M", "X", "J", "V", "S", "D"];
-  const diaSemana = ahora.getDay(); // 0 dom .. 6 sáb
+  const diaSemana = ahora.getDay();
   const offsetLunes = diaSemana === 0 ? -6 : 1 - diaSemana;
   const lunes = new Date(ahora);
   lunes.setDate(ahora.getDate() + offsetLunes);
@@ -214,6 +302,14 @@ export function obtenerRacha(): RachaInfo {
   };
 }
 
+/** Devuelve cuántos días faltan para la fecha de inicio (0 si ya empezó). */
+export function diasHastaInicio(fechaInicioIso = FECHA_INICIO_OFICIAL, ahora = new Date()): number {
+  const hoy = new Date(`${fechaLocalISO(ahora)}T00:00:00`);
+  const inicio = new Date(`${fechaInicioIso}T00:00:00`);
+  const diff = Math.round((inicio.getTime() - hoy.getTime()) / 86400000);
+  return Math.max(0, diff);
+}
+
 export function emitirCambio(motivo = "update"): void {
   window.dispatchEvent(new CustomEvent("roadmap:gamificacion", { detail: { motivo } }));
 }
@@ -229,14 +325,14 @@ export function sonarEfecto(tipo: "check" | "celebrar" | "reto" | "pop"): void {
     const ctx = new Ctx();
     const notas: Record<typeof tipo, Array<{ f: number; t: number; d: number }>> = {
       check: [
-        { f: 587.33, t: 0, d: 0.09 }, // D5
-        { f: 880, t: 0.08, d: 0.16 }, // A5
+        { f: 587.33, t: 0, d: 0.09 },
+        { f: 880, t: 0.08, d: 0.16 },
       ],
       celebrar: [
-        { f: 523.25, t: 0, d: 0.1 }, // C5
-        { f: 659.25, t: 0.09, d: 0.1 }, // E5
-        { f: 783.99, t: 0.18, d: 0.11 }, // G5
-        { f: 1046.5, t: 0.28, d: 0.26 }, // C6
+        { f: 523.25, t: 0, d: 0.1 },
+        { f: 659.25, t: 0.09, d: 0.1 },
+        { f: 783.99, t: 0.18, d: 0.11 },
+        { f: 1046.5, t: 0.28, d: 0.26 },
       ],
       reto: [
         { f: 659.25, t: 0, d: 0.07 },
