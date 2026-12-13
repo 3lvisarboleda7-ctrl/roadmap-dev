@@ -1,0 +1,56 @@
+---
+title: Proyecto 01 · Defensa del buscador semántico
+description: Pitch, repreguntas y pizarra del buscador, como en una entrevista.
+sidebar:
+  order: 1
+  label: Proyecto 01 · Buscador
+---
+
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+
+Objetivo: poder explicar y defender tu buscador sin IA ni notas, como en una entrevista. Tiempo total: 40 minutos.
+
+## Lo que ya sabemos del proyecto
+
+- OCR con Tesseract. Se probó un modelo previo para corregir posición y resolución, pero las pruebas mostraron que Tesseract puro daba mejores resultados.
+- Documentos vectorizados y búsqueda por distancia coseno.
+- Vectores guardados en PostgreSQL, en un contenedor Podman.
+- Reranking para puntuar y reordenar los resultados.
+- Portal web para un servidor, con trabajo colaborativo de hasta 5 personas mediante tarjetas, widgets y etiquetas.
+
+## Parte A · Pitch (10 min, por escrito)
+
+<Cronometro minutos={10} titulo="Parte A · Pitch" />
+
+Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: **problema**, **solución y arquitectura**, **tu rol** y **resultado**. Incluye un momento de "probamos A, medimos y elegimos B".
+
+## Parte B · Repreguntas (20 min)
+
+<Cronometro minutos={20} titulo="Parte B · Repreguntas" />
+
+Responde como frente al entrevistador. "No lo sé" es válido.
+
+1. ¿Qué modelo de embeddings usaste? ¿Cuántas dimensiones tenía? ¿Corría local o por API?
+2. ¿Vectorizabas el documento completo o por fragmentos (chunking)? ¿Por qué?
+3. ¿Por qué búsqueda en dos etapas y no rankear todo directamente con el reranker?
+4. ¿Cómo mediste que Tesseract puro era mejor?
+5. ¿Cómo veían los 5 usuarios los cambios en tiempo real? ¿Qué pasa si dos editan la misma tarjeta a la vez?
+
+**Preguntas de reserva para el simulacro:** distancia coseno frente a similitud coseno y el operador `<=>` de pgvector; índices HNSW e IVFFlat para escalar a un millón de documentos; por qué Podman y cómo persistías los datos con volúmenes.
+
+## Parte C · Pizarra (10 min, en papel)
+
+<Cronometro minutos={10} titulo="Parte C · Pizarra" />
+
+Dibuja el flujo completo con cajas y flechas, desde que llega el PDF escaneado hasta que el usuario recibe el enlace. Incluye la etapa de reranking y marca dónde estaba el preprocesamiento descartado.
+
+## Entrega
+
+- Chat: **"Proyecto 01 · Buscador"**, dentro del proyecto.
+
+<Checklist id="proyecto-01" items={["Pitch escrito", "Cinco repreguntas respondidas", "Foto del diagrama"]} />
+
+## Corrección
+
+Pendiente de tu entrega.

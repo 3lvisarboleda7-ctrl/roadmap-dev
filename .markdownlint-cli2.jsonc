@@ -1,0 +1,23 @@
+{
+  // Reglas para el Markdown y el MDX del curso
+  "config": {
+    "default": true,
+    // Sin límite de largo de línea: un párrafo es una línea
+    "MD013": false,
+    // Permitir HTML y componentes (<Respuesta>, <Checklist>, <details>)
+    "MD033": false,
+    // El título va en el frontmatter, no en un # de la primera línea
+    "MD041": false,
+    "MD025": false,
+    // Encabezados repetidos solo entre secciones distintas ("Ejercicios" en cada bloque)
+    "MD024": { "siblings_only": true },
+    // "**De fuentes libres:**" en negrita no es un encabezado
+    "MD036": false,
+    // La numeración de ejercicios continúa entre bloques (2., 3., …)
+    "MD029": false,
+    // Tablas largas: no exigir columnas alineadas a mano
+    "MD060": false,
+  },
+  "globs": ["**/*.{md,mdx}"],
+  "ignores": ["node_modules/**", "dist/**", ".astro/**"],
+}

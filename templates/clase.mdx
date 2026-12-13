@@ -1,0 +1,124 @@
+---
+# Copia este archivo a src/content/docs/fase-N/clase-NN.mdx y reemplaza todo lo que está entre [corchetes].
+title: Clase NN · [Tema]
+description: [Una línea con los conceptos de la clase.]
+sidebar:
+  order: NN
+---
+
+import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+import Respuesta from "../../../components/Respuesta.astro";
+
+Fase N, semana N. Unas N horas, sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
+
+## Introducción: [título con gancho]
+
+[Historia o dato curioso del tema: quién lo creó, cuándo, qué problema resolvía o qué error dejó. Un diagrama Mermaid si hay fechas o etapas.]
+
+```mermaid
+timeline
+    title [Título]
+    [Año] : [Hecho]
+    [Año] : [Hecho]
+```
+
+**Por qué te importa:** [qué preguntan en entrevistas por culpa de esta historia].
+
+## Calentamiento (10 min)
+
+<Cronometro minutos={10} titulo="Calentamiento" />
+
+Rehaz desde cero, en papel, [un ejercicio ya resuelto: primero los que tengan repaso pendiente en Progreso].
+
+## Antes de empezar
+
+La clase va en N bloques, uno por concepto. En cada bloque lees el concepto, predices en papel qué imprime su código y lo compruebas con `node`. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final hay un cierre con ejercicios que mezclan varios conceptos.
+
+### Fuentes libres
+
+[Qué sitios usa la clase y cómo se usan sin ver la solución: javascript.info, Exercism, Eloquent JavaScript, Codewars…]
+
+### Tu carpeta de ejercicios
+
+Crea una carpeta `clase-NN` en tu repositorio privado `roadmap-practica` con `ejercicios.js` y `ejercicios.test.js`. Desde esa carpeta (o desde la raíz con `npm test`), `node --test` corre todos los tests.
+
+```js
+// ejercicios.test.js · solo se dan los tests del primer ejercicio propio
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { [funcion] } = require("./ejercicios.js");
+
+test("[qué comprueba]", () => {
+  assert.equal([funcion]([entrada]), [esperado]);
+});
+```
+
+## Bloque 1 · [Concepto]
+
+[Una idea por párrafo. Frases cortas.]
+
+[Diagrama Mermaid si ayuda a ver la idea. Nunca uno que muestre la solución de un ejercicio.]
+
+```js
+// Ejemplo comentado: cada línea dice qué pasa y por qué
+```
+
+**Dato curioso:** [opcional]
+
+> **En resumen:** [una o dos líneas].
+
+### Predice la salida (en papel, N min)
+
+```js
+// Fragmento corto. La salida debe poder deducirse solo con el concepto del bloque.
+```
+
+<Respuesta>
+
+```text
+[Salida exacta, comprobada ejecutando el fragmento con node]
+```
+
+[Una o dos líneas que explican por qué.]
+
+</Respuesta>
+
+### Ejercicios
+
+**De fuentes libres:**
+
+- [[Nombre del ejercicio]]([enlace directo, abierto y comprobado]) · [sitio] · N min
+
+**Propios, con tests:**
+
+- **[nombreFuncion] (N min).** [Enunciado con un ejemplo de entrada y salida.] [Cuántos tests escribir y cuál caso borde.]
+
+## Cierre: ejercicios que mezclan conceptos
+
+Hazlos cuando termines los N bloques.
+
+- [[Ejercicio]]([enlace]) · [sitio] · N min
+
+## Entrega
+
+- Chat: **"Clase NN · [Tema]"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y tus tiempos.
+- **Fotos de tus hojas:** una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba, enviada en tu chat principal con Claude.
+
+<Checklist
+  id="clase-NN"
+  items={[
+    "Calentamiento hecho",
+    "Predice la salida de cada bloque, respondido en papel antes de ejecutar",
+    "Ejercicios de fuentes libres hechos, con sus tiempos",
+    "Ejercicios propios con sus tests pasando",
+    "Fotos enviadas, una por hoja",
+    "Commits hechos",
+    "Tiempos anotados",
+  ]}
+/>
+
+## Corrección
+
+Pendiente de tu entrega.

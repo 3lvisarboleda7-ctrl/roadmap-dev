@@ -1,0 +1,102 @@
+---
+title: Clase 00 · Diagnóstico
+description: Seis ejercicios en papel para medir desde dónde partes.
+---
+
+import { Aside } from "@astrojs/starlight/components";
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+
+Resuelve en papel, sin IA y con cronómetro: 60 minutos en total. Anota cuánto tardaste en cada ejercicio y entrega tus respuestas tal como te salieron, aunque estén incompletas.
+
+<Cronometro minutos={60} titulo="Diagnóstico completo" />
+
+## Introducción: la prueba de los 5 minutos
+
+En febrero de 2007, Jeff Atwood publicó en su blog Coding Horror el post "Why Can't Programmers.. Program?". Ahí contó que Imran Ghory usaba un ejercicio muy simple, FizzBuzz, para filtrar candidatos, y que la mayoría de los egresados de computación no lo resolvían. Desde entonces es la prueba de entrada más conocida en entrevistas.
+
+Two Sum, el ejercicio 4, es el problema número 1 de LeetCode. Por eso aparece en tantas entrevistas.
+
+**Para qué sirve esta clase:** no enseña nada. Mide desde dónde partes, para saber qué repasar antes de avanzar.
+
+## Antes de empezar
+
+- **Cómo se hace:** en papel, sin IA y con cronómetro. Usa una hoja por ejercicio y escribe arriba la clase, el bloque y el ejercicio, por ejemplo "Clase 00 · Bloque 2 · Ejercicio 3".
+- **Si te trabas:** cuando se acabe el tiempo, deja lo que tengas y pasa al siguiente. Una respuesta incompleta también dice mucho.
+
+| Bloque                   | Qué mide                                               | Ejercicios | Tiempo |
+| ------------------------ | ------------------------------------------------------ | ---------- | ------ |
+| 1 · Bucles y condiciones | Recorrer un rango de números y decidir con condiciones | 1          | 5 min  |
+| 2 · Strings              | Recorrer y transformar texto, y contar apariciones     | 2 y 3      | 18 min |
+| 3 · Arrays y eficiencia  | Resolver de forma directa y luego más rápida           | 4          | 15 min |
+| 4 · Estructuras de datos | Elegir una estructura que ayude a validar un texto     | 5          | 12 min |
+| 5 · Teoría de JavaScript | Explicar con tus palabras variables y closures         | 6          | 10 min |
+
+### Cómo se puntúa
+
+Cada ejercicio vale de 0 a 2. Anota tu puntaje estimado en cada hoja, y la corrección lo confirma.
+
+- **2:** correcto y dentro del tiempo.
+- **1:** la idea es correcta pero falla algún caso, o te pasaste del tiempo.
+- **0:** no salió.
+
+En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El total es sobre 12. Los ejercicios con 0 o 1 pasan a la tabla de [Progreso](/roadmap-dev/inicio/progreso/) para repasarlos el sábado.
+
+<Aside type="note">
+  Esta clase no tiene diagramas ni respuestas: darían pistas de la solución.
+</Aside>
+
+## Bloque 1 · Bucles y condiciones
+
+**Qué mide:** si recorres un rango y eliges bien el orden de las condiciones.
+
+1. **FizzBuzz (5 min).** Imprime del 1 al 30. En los múltiplos de 3 imprime "Fizz", en los de 5 "Buzz" y en los de ambos "FizzBuzz".
+
+## Bloque 2 · Strings
+
+**Qué mide:** si recorres un texto con índices y llevas la cuenta de lo que aparece.
+
+2. **Invertir un string (8 min).** Sin usar `.reverse()`: `"hola" → "aloh"`.
+3. **Carácter más frecuente (10 min).** `"programacion" → "a"`. Si hay empate, gana el primero que aparece.
+
+**Para practicar después de la corrección, si sacaste 0 o 1:** [Reverse String](https://exercism.org/tracks/javascript/exercises/reverse-string) · Exercism · 15 min.
+
+## Bloque 3 · Arrays y eficiencia
+
+**Qué mide:** si resuelves primero de la forma directa y después encuentras una más rápida.
+
+4. **Two Sum (15 min).** Con `nums = [2, 7, 11, 15]` y `target = 9`, devuelve los índices de los dos números que suman el objetivo: `[0, 1]`. Primero con fuerza bruta y luego en O(n).
+
+## Bloque 4 · Estructuras de datos
+
+**Qué mide:** si eliges una estructura de datos que te ayude a validar el texto.
+
+5. **Paréntesis balanceados (12 min).** `"([]{})" → true`, `"([)]" → false`.
+
+**Para practicar después de la corrección, si sacaste 0 o 1:** [Matching Brackets](https://exercism.org/tracks/javascript/exercises/matching-brackets) · Exercism · 20 min.
+
+## Bloque 5 · Teoría de JavaScript
+
+**Qué mide:** si explicas con tus palabras lo que ya sabes de variables y funciones.
+
+6. **Teoría (10 min, sin código).** Explica la diferencia entre `let`, `const` y `var`, y qué es un closure, con un ejemplo.
+
+## Entrega
+
+- Chat: **"Clase 00 · Diagnóstico"**, dentro del proyecto.
+- **Fotos de tus hojas:** una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba. Mándalas en tu chat principal, donde se corrigen. Si quieres guardarlas, súbelas también a `clase-00/papel` en tu repositorio privado `roadmap-practica`.
+
+<Checklist
+  id="clase-00"
+  items={[
+    "Ejercicios 1–5 resueltos",
+    "Teoría respondida",
+    "Tiempos anotados",
+    "Puntaje estimado en cada hoja",
+    "Fotos enviadas, una por hoja",
+  ]}
+/>
+
+## Corrección
+
+Pendiente de tu entrega.

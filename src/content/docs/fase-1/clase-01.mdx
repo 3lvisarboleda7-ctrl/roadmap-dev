@@ -1,0 +1,438 @@
+---
+title: Clase 01 · Tipos, variables y scope
+description: Tipos primitivos, valores y referencias, scope, let/const/var, hoisting e igualdad.
+sidebar:
+  order: 1
+---
+
+import { Aside } from "@astrojs/starlight/components";
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+import Respuesta from "../../../components/Respuesta.astro";
+
+Fase 1, semana 1. Unas **5 a 6 horas reales** (4 h 15 min de ejercicios cronometrados más lectura y escritura de tests), sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
+
+<Aside type="tip">
+  **Recomendación para la semana 1:** divide esta clase en **dos sesiones** para mantener el foco alto: **Sesión 1** (Calentamiento, Git y Bloques 1 a 3) y **Sesión 2** (Bloques 4 a 6 y Cierre).
+</Aside>
+
+## Introducción: un lenguaje hecho en 10 días
+
+```mermaid
+timeline
+    title Historia de JavaScript · 4 momentos clave
+    1995 : Brendan Eich crea JavaScript en 10 días, en Netscape
+         : Mocha, luego LiveScript, al final JavaScript
+    1997 : Se estandariza como ECMAScript
+    2009 : Node.js lleva JavaScript fuera del navegador
+    2015 : ES6 trae let, const y mucho más
+```
+
+En mayo de 1995, Brendan Eich creó la primera versión de JavaScript en 10 días, en la empresa Netscape. Primero se llamó Mocha, luego LiveScript y al final JavaScript, para aprovechar la fama de Java. No tiene relación con Java.
+
+La prisa dejó errores que siguen ahí, porque corregirlos rompería páginas web antiguas. Hoy vas a ver uno: `typeof null` devuelve `"object"`.
+
+`let` y `const` llegaron recién en 2015, con ES6. Antes solo existía `var`. Por eso en entrevistas preguntan tanto por la diferencia entre los tres.
+
+**Por qué te importa:** muchas de las trampas de JavaScript que salen en entrevistas vienen de esta historia.
+
+## Calentamiento (10 min)
+
+<Cronometro minutos={10} titulo="Calentamiento" />
+
+Rehaz desde cero, en papel, el ejercicio de la [Clase 00](/roadmap-dev/diagnostico/clase-00/) que más te costó. Si los aprobaste todos, rehaz Paréntesis balanceados.
+
+## Antes de empezar
+
+La clase va en 6 bloques, uno por concepto. En cada bloque lees el concepto, predices en papel qué imprime su código y lo compruebas con `node`. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final hay un cierre con ejercicios que mezclan varios conceptos.
+
+Lee cada concepto, ejecuta su ejemplo con `node` y cambia algo para ver qué pasa. Si quieres ver las variables paso a paso, pega el ejemplo en [Python Tutor, modo JavaScript](https://pythontutor.com/javascript.html).
+
+### Fuentes libres
+
+En cada bloque, primero van ejercicios ya probados de sitios gratuitos y después los propios. Todos se resuelven sin IA y con cronómetro.
+
+- **javascript.info:** la solución está en la misma página, debajo del enunciado. No la mires hasta escribir tu respuesta en papel.
+- **Exercism:** necesitas una cuenta gratuita. Cada ejercicio trae sus tests y se resuelve en el editor de la web. Los ejercicios se desbloquean en orden; si uno no aparece, haz primero el anterior.
+- **Eloquent JavaScript:** libro gratuito; los ejercicios están al final del capítulo.
+
+Los de Exercism están en inglés. Anota en la entrega cuáles hiciste y cuánto tardaste en cada uno.
+
+### Tu carpeta de ejercicios
+
+En tu repositorio privado `roadmap-practica`, abre la carpeta `clase-01` con dos archivos: `ejercicios.js`, donde van tus funciones, y `ejercicios.test.js`, donde van los tests. Desde esa carpeta (o en la raíz de `roadmap-practica`), `node --test` corre todos los tests. Necesitas Node 20 o más reciente.
+
+Así se ve un archivo de tests. Este ya trae los de tipoDe, del bloque 1; los demás los escribes tú:
+
+```js
+// ejercicios.test.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { tipoDe } = require("./ejercicios.js");
+
+test("tipoDe distingue null y arrays", () => {
+  assert.equal(tipoDe(null), "null");
+  assert.equal(tipoDe([1, 2]), "array");
+  assert.equal(tipoDe("hola"), "string");
+});
+```
+
+En `ejercicios.js`, exporta tus funciones al final con `module.exports = { tipoDe, contarTipos, copiarObjeto, total };`. (En la Fase 1 usamos CommonJS con `require` para trabajar sin configuración extra; más adelante pasaremos a ES Modules con `import`/`export`).
+
+### Git básico (15 min)
+
+<Cronometro minutos={15} titulo="Git básico" />
+
+Trabaja sobre tu repositorio `roadmap-practica` y haz **un commit por ejercicio terminado** (por ejemplo, `feat(clase-01): resolver tipoDe con tests`). Si nunca usaste Git, haz antes los primeros niveles de [Learn Git Branching](https://pcottle.github.io/learnGitBranching/).
+
+## Bloque 1 · Tipos primitivos
+
+Un primitivo es un dato simple: un texto, un número, verdadero o falso.
+
+JavaScript tiene 7: string, number, boolean, undefined, null, bigint y symbol. Todo lo demás es un objeto, incluidos los arrays y las funciones.
+
+`typeof` te dice el tipo de un valor:
+
+```js
+typeof "hola";     // "string"
+typeof 42;         // "number": no hay int ni float, todo es number
+typeof true;       // "boolean"
+typeof undefined;  // "undefined"
+typeof null;       // "object": el error histórico
+typeof [];         // "object": para arrays usa Array.isArray([])
+```
+
+**Dato curioso:** en la versión de 1995, cada valor guardaba una etiqueta con su tipo. La etiqueta de los objetos era 0, y `null` se guardaba como puros ceros, así que `typeof` lo leía como objeto. Se propuso corregirlo, pero se rechazó para no romper sitios web existentes.
+
+> **En resumen:** hay 7 primitivos. `typeof` los identifica, salvo `null` (da "object") y los arrays (usa `Array.isArray`).
+
+### Predice la salida (en papel, 2 min)
+
+```js
+console.log(typeof "42");
+console.log(typeof NaN);
+console.log(typeof 10n);
+console.log(Array.isArray("hola"));
+```
+
+<Respuesta>
+
+```text
+string
+number
+bigint
+false
+```
+
+`NaN` significa "no es un número", pero su tipo es `number`. La `n` al final de `10n` crea un bigint. Un string no es un array.
+
+</Respuesta>
+
+### Ejercicios
+
+**De fuentes libres:**
+
+- [Comillas](https://es.javascript.info/task/string-quotes) · javascript.info · 5 min
+
+**Propios, con tests:**
+
+- **tipoDe (10 min).** Devuelve lo mismo que `typeof`, salvo `"null"` para `null` y `"array"` para los arrays. Los tests de Tu carpeta de ejercicios deben pasar.
+- **contarTipos (15 min).** Recibe un array y devuelve cuántos valores hay de cada tipo, usando tu `tipoDe`: `contarTipos([1, "a", null, 2])` → `{ number: 2, string: 1, null: 1 }`. Escribe al menos 3 tests, uno con el array vacío.
+
+## Bloque 2 · Valores y referencias
+
+Cuando copias un primitivo, copias el valor. Las dos variables quedan independientes.
+
+Cuando copias un objeto, copias su referencia, que es como su dirección en memoria. Las dos variables apuntan al mismo objeto.
+
+```mermaid
+flowchart LR
+    subgraph P["Primitivos: cada variable guarda su propio valor"]
+        a["a = 5"]
+        b["b = 10"]
+    end
+    subgraph O["Objetos: las variables guardan la misma dirección"]
+        x["x"] --> obj["objeto { n: 2 }"]
+        y["y"] --> obj
+    end
+```
+
+```js
+let a = 5;
+let b = a;        // b recibe una copia del 5
+b = 10;
+console.log(a);   // 5: a no cambió
+
+const x = { n: 1 };
+const y = x;      // y recibe la misma dirección que x
+y.n = 2;
+console.log(x.n); // 2: es el mismo objeto
+
+console.log({ n: 1 } === { n: 1 }); // false: dos objetos distintos, dos direcciones
+```
+
+> **En resumen:** los primitivos se copian; los objetos se comparten. `===` entre objetos compara direcciones, no contenido.
+
+### Predice la salida (en papel, 3 min)
+
+```js
+const p = { nombre: "Ana" };
+const q = p;
+q.nombre = "Luis";
+console.log(p.nombre, typeof null, [] === []);
+```
+
+<Respuesta>
+
+```text
+Luis object false
+```
+
+`q` y `p` apuntan al mismo objeto, así que cambiar `q.nombre` cambia `p.nombre`. `typeof null` es el error histórico. Cada `[]` es un array nuevo con su propia dirección.
+
+</Respuesta>
+
+### Ejercicios
+
+**Propio, con tests:**
+
+- **copiarObjeto (15 min).** Devuelve una copia de un objeto sin usar `...` ni `Object.assign`. Escribe un test que compruebe que cambiar la copia no cambia el original.
+
+## Bloque 3 · Scope: dónde vive cada variable
+
+El scope es la parte del código donde una variable existe.
+
+Hay tres niveles, como cajas una dentro de otra: global, de función y de bloque. Un bloque es todo lo que va entre llaves, como un `if` o un `for`.
+
+Cuando usas una variable, JavaScript la busca primero en tu caja. Si no está, sube a la caja de afuera, y así hasta la global.
+
+```mermaid
+flowchart TB
+    subgraph G["Scope global: app"]
+        subgraph F["Scope de la función saludar: v (var)"]
+            subgraph B["Scope del bloque if: l (let)"]
+                u["console.log(app, l)"]
+            end
+        end
+    end
+```
+
+JavaScript busca `app` primero en el bloque `if`, luego en la función y al final la encuentra en el scope global.
+
+```js
+const app = "cuaderno";   // global: se ve en todo el archivo
+
+function saludar() {
+  if (true) {
+    var v = 1;            // var ignora el if: vive en toda la función
+    let l = 2;            // let solo vive dentro del if
+    console.log(app, l);  // "cuaderno" 2: app se encontró subiendo hasta la global
+  }
+  console.log(v);         // 1
+  // console.log(l);      // ReferenceError: l is not defined
+}
+
+saludar();
+```
+
+> **En resumen:** una variable existe solo en su caja y en las cajas de adentro. Para encontrarla, JavaScript busca de adentro hacia afuera.
+
+### Predice la salida (en papel, 2 min)
+
+```js
+let a = 1;
+{
+  let a = 2;
+  console.log(a);
+}
+console.log(a);
+```
+
+<Respuesta>
+
+```text
+2
+1
+```
+
+El `let a` de adentro es otra variable, que solo vive en su bloque. Afuera sigue la primera `a`.
+
+</Respuesta>
+
+### Ejercicios
+
+**Propio, con tests:**
+
+**total (10 min).** Este código da `ReferenceError`. Explica en una línea por qué y corrígelo moviendo una sola línea, sin usar `var`. Después exporta `total` y escribe un test que compruebe que `total([1, 2, 3])` devuelve 6.
+
+```js
+function total(precios) {
+  for (let i = 0; i < precios.length; i++) {
+    let suma = 0;
+    suma = suma + precios[i];
+  }
+  return suma;
+}
+```
+
+## Bloque 4 · let, const y var
+
+- `const`: no se puede reasignar. Vive en su bloque.
+- `let`: se puede reasignar. Vive en su bloque.
+- `var`: se puede reasignar, pero ignora los bloques y vive en toda la función.
+
+Ojo: `const` impide cambiar a qué apunta la variable, no impide cambiar el objeto.
+
+```js
+const lista = [1, 2];
+lista.push(3);    // permitido: el array cambia, la variable sigue apuntando al mismo
+// lista = [];    // TypeError: Assignment to constant variable.
+```
+
+> **En resumen:** usa `const` por defecto, `let` solo si vas a reasignar y nunca `var`.
+
+### Predice la salida (en papel, 2 min)
+
+```js
+for (var i = 0; i < 3; i++) {}
+console.log(i);
+```
+
+<Respuesta>
+
+```text
+3
+```
+
+`var` ignora el bloque del `for`, así que `i` sigue existiendo después del bucle con el valor que lo hizo terminar.
+
+</Respuesta>
+
+### Ejercicios
+
+**De fuentes libres:**
+
+- [Trabajando con variables](https://es.javascript.info/task/hello-variables) · javascript.info · 5 min
+- [Dando el nombre correcto](https://es.javascript.info/task/declare-variables) · javascript.info · 5 min
+- [¿const mayúsculas?](https://es.javascript.info/task/uppercast-constant) · javascript.info · 5 min
+- [Lucian's Luscious Lasagna](https://exercism.org/tracks/javascript/exercises/lasagna) · Exercism · 20 min
+
+**Propio, sin código:**
+
+- **Teoría en voz alta (5 min).** Explica por qué `const lista = []; lista.push(1);` no da error, y qué pasaría con `lista = [1]`.
+
+## Bloque 5 · Hoisting
+
+Antes de ejecutar, JavaScript registra todas las declaraciones. A eso se le llama hoisting, que significa "elevar".
+
+Con `var`, la variable ya existe desde el inicio, pero vale `undefined` hasta su línea.
+
+Con `let` y `const` también se registra, pero usarla antes de su línea da error. Ese tramo se llama zona muerta temporal.
+
+```js
+console.log(h);   // undefined
+var h = 3;
+
+// console.log(t); // ReferenceError: no se puede usar t antes de su línea
+let t = 4;
+```
+
+> **En resumen:** `var` antes de tiempo da `undefined`; `let` y `const` antes de tiempo dan error.
+
+### Predice la salida (en papel, 2 min)
+
+```js
+console.log(x);
+var x = 1;
+console.log(x);
+console.log(y);
+let y = 2;
+```
+
+<Respuesta>
+
+```text
+undefined
+1
+ReferenceError: Cannot access 'y' before initialization
+```
+
+`x` ya existe desde el inicio por el hoisting de `var`, pero vale `undefined` hasta su línea. `y` está en la zona muerta temporal, así que el programa se detiene ahí y no llega a la última línea.
+
+</Respuesta>
+
+Este bloque es corto: la predicción es su ejercicio.
+
+## Bloque 6 · Igualdad
+
+`==` convierte los tipos antes de comparar, y eso da resultados raros. `===` compara tipo y valor, sin convertir.
+
+```js
+0 == "0";          // true: convirtió "0" en número
+0 === "0";         // false: number y string son tipos distintos
+"5" + 1;           // "51": con un string, + une textos
+"5" - 1;           // 4: - convierte el string a número
+NaN === NaN;       // false: NaN no es igual a nada, ni a sí mismo
+Number.isNaN(NaN); // true: así se detecta
+```
+
+> **En resumen:** usa siempre `===`. Closures y `this` quedan para las siguientes clases.
+
+### Predice la salida (en papel, 2 min)
+
+```js
+console.log(1 == "1", 1 === "1");
+console.log("3" + 2, "3" - 2);
+console.log(null == undefined, null === undefined);
+```
+
+<Respuesta>
+
+```text
+true false
+32 1
+true false
+```
+
+`==` convierte `"1"` en número; `===` no. Con un string, `+` une textos y `-` resta números. `null == undefined` es `true` por una regla especial, pero son tipos distintos.
+
+</Respuesta>
+
+### Ejercicios
+
+**De fuentes libres:**
+
+- [Conversiones de tipos](https://es.javascript.info/task/primitive-conversions-questions) · javascript.info · 10 min, en papel
+- [Comparaciones](https://es.javascript.info/task/comparison-questions) · javascript.info · 10 min, en papel
+- [Lucky Numbers](https://exercism.org/tracks/javascript/exercises/lucky-numbers) · Exercism · 30 min. Es el más difícil: si no te alcanza el tiempo, déjalo para el sábado.
+
+## Cierre: ejercicios que mezclan conceptos
+
+Hazlos cuando termines los 6 bloques.
+
+- [Las formas sufijo y prefijo](https://es.javascript.info/task/increment-order) · javascript.info · 5 min, en papel. Practica `++` antes y después de la variable.
+- [Annalyn's Infiltration](https://exercism.org/tracks/javascript/exercises/annalyns-infiltration) · Exercism · 20 min
+- [Freelancer Rates](https://exercism.org/tracks/javascript/exercises/freelancer-rates) · Exercism · 20 min
+- [Vehicle Purchase](https://exercism.org/tracks/javascript/exercises/vehicle-purchase) · Exercism · 25 min. Si no te alcanza el tiempo, déjalo para el sábado.
+- [Looping a triangle y Chessboard](https://eloquentjavascript.net/02_program_structure.html#h-TcUD2vzyMe) · Eloquent JavaScript, capítulo 2 · 15 min cada uno. Solo si te sobra tiempo: usan bucles, que se ven más adelante.
+
+## Entrega
+
+- Chat: **"Clase 01 · Tipos, variables y scope"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y tus tiempos.
+
+<Checklist
+  id="clase-01"
+  items={[
+    "Calentamiento hecho",
+    "Predice la salida de cada bloque, respondido en papel antes de ejecutar",
+    "Ejercicios de fuentes libres hechos, con sus tiempos",
+    "Ejercicios propios con sus tests pasando: tipoDe, contarTipos, copiarObjeto y total",
+    "Teoría explicada",
+    "Commits hechos",
+    "Tiempos anotados",
+  ]}
+/>
+
+## Corrección
+
+Pendiente de tu entrega.

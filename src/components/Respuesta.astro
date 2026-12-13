@@ -1,0 +1,16 @@
+---
+/**
+ * Caja plegable para la respuesta de "Predice la salida".
+ * Se abre solo después de escribir la predicción en papel.
+ */
+interface Props {
+  /** Texto del botón. */
+  titulo?: string;
+}
+const { titulo = "Ver respuesta (solo después de escribirla en papel)" } = Astro.props;
+---
+
+<details class="respuesta">
+  <summary>{titulo}</summary>
+  <slot />
+</details>

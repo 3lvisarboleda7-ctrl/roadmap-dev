@@ -1,0 +1,50 @@
+---
+title: Webs y repositorios de apoyo
+description: Cuándo resolver en la web y qué repositorios usar como consulta.
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+## Cuándo resolver en la web
+
+La web sirve para entender y practicar; el papel, para demostrar que lo sabes. Usa cada web en el momento que indica la tabla y sigue siempre esta regla:
+
+<Steps>
+
+1. **Entiende en la web.** Mira la animación o resuelve el ejercicio en la plataforma.
+
+2. **Cierra la pestaña y reprodúcelo en papel**, con cronómetro y en voz alta.
+
+3. **Si no te sale, vuelve a la web una sola vez** y repite el paso 2 al día siguiente.
+
+</Steps>
+
+<Aside type="note">
+  Los juegos de CSS, Git y SQL son la excepción: ahí resolver en la web ya es la práctica completa.
+</Aside>
+
+| Fase  | Semanas    | Cuándo                                                                  | Web                                                                                                                  | Qué haces ahí                                                                                                                                                                                                       |
+| ----- | ---------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Git   | Desde la 1 | 15 minutos por semana, hasta terminar los niveles                       | [Learn Git Branching](https://pcottle.github.io/learnGitBranching/)                                                  | Ves cómo cambia el árbol de commits con cada comando. Desde la semana 1 usa Git en todos tus proyectos.                                                                                                             |
+| 1     | 1–4        | Después de cada clase sobre closures, objetos o `this`, antes del papel | [Python Tutor, modo JavaScript](https://pythontutor.com/javascript.html)                                             | Ejecutas tu código paso a paso y ves cómo cambian variables y closures.                                                                                                                                             |
+| 1 y 2 | 1–11       | El fin de semana, 2 o 3 ejercicios del concepto de la semana            | [Exercism, pista JavaScript](https://exercism.org/tracks/javascript)                                                 | Resuelves y pides revisión a un mentor humano, en lugar de a la IA.                                                                                                                                                 |
+| 2     | 5–11       | Cada clase, 2 problemas del patrón de la semana                         | [NeetCode 150](https://blog.neetcode.io/p/prepare-coding-interviews)                                                 | Tu lista fija de unos 60 problemas por patrón. El video de solución, solo después de intentarlo. Repite cada problema fallado en los repasos de los sábados por la mañana, según la regla de la página Progreso. |
+| 2     | 5–11       | Al empezar ordenamiento, hash tables, árboles o grafos                  | [VisuAlgo](https://visualgo.net/)                                                                                    | Ves la animación y haces el quiz del modo training. Está en inglés.                                                                                                                                                 |
+| 3     | 12         | Primera semana de CSS, antes del ejercicio de maquetar                  | [Flexbox Froggy](https://codepip.com/games/flexbox-froggy/) y [Grid Garden](https://codepip.com/games/grid-garden/) | Completas todos los niveles de ambos juegos.                                                                                                                                                                        |
+| 3     | 13–15      | Al estudiar promesas, `setTimeout` y async/await                        | [Visualizador del event loop](https://flaviocopes.com/tools/event-loop/)                                             | Recorres los ejemplos precargados y luego predices en papel el orden de salida.                                                                                                                                     |
+| 4     | 16         | Antes de escribir SQL a mano                                            | [SQL Murder Mystery](https://mystery.knightlab.com)                                                                  | Resuelves el caso explorando tablas con consultas.                                                                                                                                                                  |
+| 4     | 16–21      | 2 sesiones por semana durante el bloque de SQL                          | [PostgreSQL Exercises](https://pgexercises.com/)                                                                     | Practicas JOINs, agregados, subconsultas, modificación de datos y consultas recursivas.                                                                                                                             |
+| 5     | 22         | Primera semana de React, antes del frontend de tu API                   | [Tutorial Tic-Tac-Toe de react.dev](https://react.dev/learn/tutorial-tic-tac-toe)                                    | Completas el tutorial en el editor del navegador: estado, estado elevado e inmutabilidad.                                                                                                                           |
+
+## Repositorios de apoyo en GitHub
+
+Cuatro repositorios gratuitos complementan el roadmap sin reemplazarlo. Son material de consulta: los abres antes o después de tu intento, nunca durante, y lo que aprendas en ellos lo demuestras en papel.
+
+| Repositorio                                                                                                          | Fase                       | Cuándo                                                                   | Cómo usarlo                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [developer-roadmap](https://github.com/kamranahmedse/developer-roadmap) ([roadmap.sh](https://roadmap.sh))           | Todas                      | Al cerrar cada fase, 20 minutos                                          | Abre el mapa de Full Stack y marca lo que ya dominas. Los temas que falten van a tus notas como huecos, no como fase nueva.                                                          |
+| [tech-interview-handbook](https://github.com/yangshun/tech-interview-handbook) ([web](https://www.techinterviewhandbook.org)) | 2 y paralelo · Entrevistas | Antes de empezar cada patrón de la fase 2, y en los simulacros semanales | Lee la hoja de resumen del tema antes del patrón. En los simulacros usa sus secciones de preguntas de comportamiento y de CV. Tu lista de problemas sigue siendo el NeetCode 150. |
+| [The Odin Project](https://github.com/TheOdinProject) ([web](https://www.theodinproject.com))                        | 3 a 5                      | Solo si terminas el mini proyecto de la fase antes de tiempo             | Elige un proyecto de Odin del mismo tema que la fase y hazlo sin plantillas. No sigas su currículo completo.                                                                        |
+| [javascript-algorithms](https://github.com/trekhleb/javascript-algorithms)                                          | 2                          | Después de resolver y cronometrar cada estructura o algoritmo            | Compara tu solución con la del repositorio y anota una diferencia. El README también está en español. Nunca lo abras antes de tu intento.                                         |

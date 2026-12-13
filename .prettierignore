@@ -1,0 +1,7 @@
+node_modules
+dist
+.astro
+package-lock.json
+public
+# Prettier no entiende MDX 3 (imports y componentes de Starlight). Los .mdx los revisa markdownlint.
+*.mdx
