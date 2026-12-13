@@ -157,16 +157,22 @@ export function reiniciarProgresoLocal(): void {
   emitirCambio("reset");
 }
 
-/** Recolecta en una sola pasada XP real, fechas con actividad real vigente y pasos hechos hoy. */
+/** Recolecta en una sola pasada XP real, conteo exacto de acciones por fecha y pasos hechos hoy. */
 function recolectarActividadReal(hoyIso: string): {
   xpTotal: number;
   fechasActivas: string[];
   pasosHoy: number;
+  conteoPorFecha: Record<string, number>;
 } {
   let checks = 0;
   let aprobadas = 0;
   let pasosHoy = 0;
-  const setFechas = new Set<string>();
+  const conteoPorFecha: Record<string, number> = {};
+
+  const sumarFecha = (f: string) => {
+    conteoPorFecha[f] = (conteoPorFecha[f] ?? 0) + 1;
+    if (f === hoyIso) pasosHoy++;
+  };
 
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
@@ -176,14 +182,12 @@ function recolectarActividadReal(hoyIso: string): {
       checks++;
       const rel = k.slice(PREFIX.length);
       const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
-      setFechas.add(fecha);
-      if (fecha === hoyIso) pasosHoy++;
+      sumarFecha(fecha);
     } else if (k.startsWith(`${PREFIX}aprobada:`) && localStorage.getItem(k) === "1") {
       aprobadas++;
       const rel = k.slice(PREFIX.length);
       const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
-      setFechas.add(fecha);
-      if (fecha === hoyIso) pasosHoy++;
+      sumarFecha(fecha);
     }
   }
 
@@ -191,15 +195,53 @@ function recolectarActividadReal(hoyIso: string): {
   let xpBonus = 0;
   for (const b of bonos) {
     xpBonus += b.xp;
-    setFechas.add(b.fecha);
-    if (b.fecha === hoyIso) pasosHoy++;
+    sumarFecha(b.fecha);
   }
 
   return {
     xpTotal: checks * 15 + aprobadas * 100 + xpBonus,
-    fechasActivas: Array.from(setFechas).sort(),
+    fechasActivas: Object.keys(conteoPorFecha).sort(),
     pasosHoy,
+    conteoPorFecha,
   };
+}
+
+/** Devuelve serie diaria de acciones reales vigentes en los últimos N días (reversible al desmarcar). */
+export function obtenerSerieDiaria(dias = 56): Array<{
+  fecha: string;
+  etiquetaCorta: string;
+  diaSemana: number;
+  pasos: number;
+  esHoy: boolean;
+  esInicioOficial: boolean;
+}> {
+  const ahora = new Date();
+  const hoyIso = fechaLocalISO(ahora);
+  const { conteoPorFecha } = recolectarActividadReal(hoyIso);
+  const serie: Array<{
+    fecha: string;
+    etiquetaCorta: string;
+    diaSemana: number;
+    pasos: number;
+    esHoy: boolean;
+    esInicioOficial: boolean;
+  }> = [];
+
+  for (let i = dias - 1; i >= 0; i--) {
+    const d = new Date(ahora);
+    d.setDate(ahora.getDate() - i);
+    const iso = fechaLocalISO(d);
+    const etiquetaCorta = d.toLocaleDateString("es-PE", { day: "numeric", month: "short" });
+    serie.push({
+      fecha: iso,
+      etiquetaCorta,
+      diaSemana: d.getDay(),
+      pasos: conteoPorFecha[iso] ?? 0,
+      esHoy: iso === hoyIso,
+      esInicioOficial: iso === FECHA_INICIO_OFICIAL,
+    });
+  }
+  return serie;
 }
 
 export function calcularXPTotal(): number {

@@ -268,6 +268,13 @@ header.header {
   box-shadow: var(--rd-shadow-sm);
 }
 
+/* Reservar margen inferior en móvil/tablet para que la mascota flotante nunca tape botones finales */
+@media (max-width: 768px) {
+  footer.sl-flex {
+    padding-bottom: 5.25rem;
+  }
+}
+
 /* Respeto estricto por reducción de movimiento */
 @media (prefers-reduced-motion: reduce) {
   *,

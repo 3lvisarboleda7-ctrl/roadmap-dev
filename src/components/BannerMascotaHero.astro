@@ -28,8 +28,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         aria-hidden="true"
       >
         <g transform="translate(0, 1.5)">
-          <!-- Corona cuando la meta diaria está cumplida -->
-          <g class="hero-corona" hidden>
+          <!-- Corona (visible solo cuando se cumple la meta diaria de 3 pasos) -->
+          <g class="hero-corona">
             <rect x="4.5" y="0" width="5" height="1.2" fill="#FACC15"></rect>
             <rect x="4.5" y="-1" width="1" height="1" fill="#FACC15"></rect>
             <rect x="6.5" y="-1.3" width="1" height="1.3" fill="#FDE047"></rect>
@@ -47,11 +47,20 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
           <rect x="9" y="3.5" width="1.2" height="1.3" fill="#141413"></rect>
           <rect x="5.7" y="3.6" width="0.4" height="0.4" fill="#FFFFFF"></rect>
           <rect x="9.7" y="3.6" width="0.4" height="0.4" fill="#FFFFFF"></rect>
-          <!-- Llama estilo Duo en la mano -->
-          <rect x="14.2" y="4.6" width="3.2" height="2.6" fill="#FF9600"></rect>
-          <rect x="14.8" y="3.3" width="2.1" height="1.6" fill="#FF9600"></rect>
-          <rect x="15.3" y="2.2" width="1.1" height="1.2" fill="#FFC800"></rect>
-          <rect x="15.0" y="5.0" width="1.6" height="1.8" fill="#FFC800"></rect>
+          <!-- Varita en reposo (cuando aún no hay racha activa hoy) -->
+          <g class="hero-varita">
+            <rect x="13" y="5.6" width="3.4" height="0.8" fill="#141413"></rect>
+            <rect x="16.6" y="5.2" width="1" height="1" fill="#F2C96B"></rect>
+            <rect x="17.6" y="4.2" width="0.9" height="0.9" fill="#C6A366"></rect>
+            <rect x="17.6" y="6.3" width="0.9" height="0.9" fill="#F2C96B"></rect>
+          </g>
+          <!-- Llama estilo Duo (solo cuando la racha de hoy está encendida) -->
+          <g class="hero-llama">
+            <rect x="14.2" y="4.6" width="3.2" height="2.6" fill="#FF9600"></rect>
+            <rect x="14.8" y="3.3" width="2.1" height="1.6" fill="#FF9600"></rect>
+            <rect x="15.3" y="2.2" width="1.1" height="1.2" fill="#FFC800"></rect>
+            <rect x="15.0" y="5.0" width="1.6" height="1.8" fill="#FFC800"></rect>
+          </g>
         </g>
       </svg>
     </div>
@@ -70,7 +79,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       </p>
       <div class="rd-duo-xp-bar-wrap">
         <div class="rd-duo-xp-track" aria-hidden="true">
-          <div class="rd-duo-xp-fill" data-hero-xp-bar style="transform: scaleX(0.04)"></div>
+          <div class="rd-duo-xp-fill" data-hero-xp-bar style="transform: scaleX(0)"></div>
         </div>
         <span class="rd-duo-xp-txt" data-hero-xp-txt>
           0 XP
@@ -164,9 +173,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
         ? `¡Meta diaria cumplida! (${racha.pasosHoy}/${racha.metaDiaria})`
         : `Meta de hoy: ${racha.pasosHoy} / ${racha.metaDiaria} pasos`;
       elMeta.classList.toggle("cumplida", metaCumplida);
+      card.classList.toggle("meta-cumplida", metaCumplida);
+      card.classList.toggle("racha-activa", racha.activoHoy);
       if (elCorona) elCorona.toggleAttribute("hidden", !metaCumplida);
 
-      elXpBar.style.transform = `scaleX(${Math.max(0.04, nivel.progresoRatio)})`;
+      elXpBar.style.transform = `scaleX(${nivel.progresoRatio})`;
       elXpTxt.textContent = `${nivel.xpTotal} XP totales (${nivel.xpEnNivel}/${nivel.xpParaSiguiente} sig. nivel)`;
 
       elRacha.textContent = `${racha.actual} ${racha.actual === 1 ? "día" : "días"}`;
@@ -236,6 +247,19 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
       drop-shadow(0 -2px 0 #ffffff) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.25));
     animation: hero-clawd-float 3.2s ease-in-out infinite;
   }
+  .hero-corona,
+  .hero-llama {
+    display: none;
+  }
+  .rd-hero-duo.meta-cumplida .hero-corona {
+    display: inline;
+  }
+  .rd-hero-duo.racha-activa .hero-llama {
+    display: inline;
+  }
+  .rd-hero-duo.racha-activa .hero-varita {
+    display: none;
+  }
   .rd-duo-mensaje {
     display: flex;
     flex-direction: column;
@@ -284,9 +308,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
   .rd-duo-xp-track {
     width: 100%;
     max-width: 24rem;
-    height: 0.48rem;
+    height: 0.52rem;
     border-radius: 999px;
     background: var(--sl-color-gray-5);
+    border: 1px solid var(--rd-border);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
     overflow: hidden;
   }
   .rd-duo-xp-fill {

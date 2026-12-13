@@ -5,6 +5,8 @@
  * - Objetivos táctiles >= 44px y diseño adaptable (tarjetas apiladas en móvil < 680px, cero scroll horizontal).
  * - Respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
  */
+import GraficosProgreso from "./GraficosProgreso.astro";
+
 interface Clase {
   id: string;
   titulo: string;
@@ -152,7 +154,7 @@ const repasosAgendados = clases
         </span>
       </div>
       <div class="rd-bar" aria-hidden="true">
-        <div class="rd-bar-fill rd-bar-info" data-bar-semana style="transform: scaleX(0.03)"></div>
+        <div class="rd-bar-fill rd-bar-info" data-bar-semana style="transform: scaleX(0)"></div>
       </div>
       <span class="rd-kpi-sub" data-kpi-tiempo-sub>
         {minutosRegistrados > 0
@@ -219,6 +221,11 @@ const repasosAgendados = clases
       Revisando tu avance…
     </span>
   </div>
+
+  <!-- Gráficos estadísticos (Donut, Columnas 14d vs Meta y Mapa de Calor 8 semanas) -->
+  <GraficosProgreso
+    clases={clases.map((c) => ({ id: c.id, total: c.total, estadoRepo: c.estadoRepo }))}
+  />
 
   <!-- Avance por fase o pista -->
   <div class="rd-fases-box">
@@ -375,7 +382,7 @@ const repasosAgendados = clases
         <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
         <path d="M3 3v5h5"></path>
       </svg>
-      Reiniciar datos locales
+      <span data-reset-label>Reiniciar datos locales</span>
     </button>
     <span class="rd-respaldo-msg" data-respaldo-msg aria-live="polite"></span>
   </div>
@@ -413,7 +420,10 @@ const repasosAgendados = clases
     if (root.dataset.iniciado === "1") return;
     root.dataset.iniciado = "1";
 
-    let filtroActual = "todas";
+    let filtroActual = new URLSearchParams(window.location.search).get("estado") ?? "todas";
+    if (!["todas", "en-curso", "pendientes", "aprobadas"].includes(filtroActual)) {
+      filtroActual = "todas";
+    }
 
     const kpiAprobadas = root.querySelector<HTMLElement>("[data-kpi-aprobadas]")!;
     const kpiAprobadasPct = root.querySelector<HTMLElement>("[data-kpi-aprobadas-pct]")!;
@@ -698,8 +708,14 @@ const repasosAgendados = clases
     }
 
     root.querySelectorAll<HTMLButtonElement>("[data-filtro]").forEach((btn) => {
+      btn.classList.toggle("activo", btn.dataset.filtro === filtroActual);
       btn.addEventListener("click", () => {
         filtroActual = btn.dataset.filtro ?? "todas";
+        const url = new URL(window.location.href);
+        if (filtroActual === "todas") url.searchParams.delete("estado");
+        else url.searchParams.set("estado", filtroActual);
+        window.history.replaceState({}, "", url);
+
         root.querySelectorAll<HTMLButtonElement>("[data-filtro]").forEach((b) => {
           b.classList.toggle("activo", b === btn);
         });
@@ -712,11 +728,27 @@ const repasosAgendados = clases
     const btnReiniciarTodo = root.querySelector<HTMLButtonElement>("[data-reiniciar-todo]");
     const msg = root.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
 
+    const resetLabel = root.querySelector<HTMLSpanElement>("[data-reset-label]");
+    let confirmandoReset = false;
+    let resetTimer: number | undefined;
+
     btnReiniciarTodo?.addEventListener("click", () => {
-      const ok = window.confirm(
-        "¿Reiniciar casillas marcadas, racha, XP y pistas desbloqueadas en este navegador?",
-      );
-      if (!ok) return;
+      if (!confirmandoReset) {
+        confirmandoReset = true;
+        btnReiniciarTodo.classList.add("confirmando");
+        if (resetLabel) resetLabel.textContent = "¿Confirmar reinicio a cero?";
+        window.clearTimeout(resetTimer);
+        resetTimer = window.setTimeout(() => {
+          confirmandoReset = false;
+          btnReiniciarTodo.classList.remove("confirmando");
+          if (resetLabel) resetLabel.textContent = "Reiniciar datos locales";
+        }, 4000);
+        return;
+      }
+      window.clearTimeout(resetTimer);
+      confirmandoReset = false;
+      btnReiniciarTodo.classList.remove("confirmando");
+      if (resetLabel) resetLabel.textContent = "Reiniciar datos locales";
       reiniciarProgresoLocal();
       pintarTodo();
       if (msg) msg.textContent = "Progreso local reiniciado a cero.";
@@ -871,8 +903,9 @@ const repasosAgendados = clases
   /* Barras de progreso aceleradas por GPU (transform: scaleX) */
   .rd-bar {
     width: 100%;
-    height: 0.45rem;
+    height: 0.48rem;
     background: var(--sl-color-gray-5);
+    border: 1px solid var(--rd-border);
     border-radius: 999px;
     overflow: hidden;
   }
@@ -1227,6 +1260,12 @@ const repasosAgendados = clases
   }
   .rd-respaldo-reset:hover {
     color: var(--sl-color-white);
+  }
+  .rd-respaldo-reset.confirmando {
+    border-color: #f59e0b;
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+    font-weight: 700;
   }
   .rd-respaldo-msg {
     font-size: var(--sl-text-sm);
