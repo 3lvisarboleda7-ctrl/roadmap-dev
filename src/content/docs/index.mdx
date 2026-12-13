@@ -5,50 +5,93 @@ tableOfContents:
   maxHeadingLevel: 2
 ---
 
-import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+import { Aside, Card, CardGrid, LinkCard, Steps } from "@astrojs/starlight/components";
 
-Entrenamiento fullstack sin IA, pensado para llegar a entrevistas técnicas resolviendo con tu cabeza, en papel y con cronómetro. Empezó el 13 de diciembre de 2026.
+Entrenamiento fullstack **sin IA**, diseñado para llegar a entrevistas técnicas resolviendo con tu cabeza, en papel, en voz alta y con cronómetro. Inicio oficial: **13 de diciembre de 2026** (29 semanas · ~10 h/semana).
 
 <CardGrid>
-  <LinkCard title="Empieza por el diagnóstico" href="/roadmap-dev/diagnostico/clase-00/" />
-  <LinkCard title="Clase 01 · Tipos, variables y scope" href="/roadmap-dev/fase-1/clase-01/" />
-  <LinkCard title="Roadmap de 29 semanas" href="/roadmap-dev/inicio/roadmap/" />
-  <LinkCard title="Tu progreso" href="/roadmap-dev/inicio/progreso/" />
+  <LinkCard
+    title="Clase 00 · Diagnóstico"
+    description="Seis ejercicios en papel (60 min) para medir tu punto de partida real."
+    href="/roadmap-dev/diagnostico/clase-00/"
+  />
+  <LinkCard
+    title="Clase 01 · Tipos, variables y scope"
+    description="Primitivos, referencias, scope, hoisting e igualdad con tests en node:test."
+    href="/roadmap-dev/fase-1/clase-01/"
+  />
+  <LinkCard
+    title="Tablero de progreso e indicadores"
+    description="KPIs en vivo, avance por fase, repasos de sábado y respaldo JSON."
+    href="/roadmap-dev/inicio/progreso/"
+  />
+  <LinkCard
+    title="Roadmap de 29 semanas"
+    description="7 fases técnicas más 2 pistas paralelas: entrevistas y AWS."
+    href="/roadmap-dev/inicio/roadmap/"
+  />
+</CardGrid>
+
+## Pilares del método
+
+<CardGrid>
+  <Card title="Cero IA ni autocompletado" icon="laptop">
+    Tu repositorio `roadmap-practica` desactiva sugerencias rápidas e IA en línea automáticamente al abrirlo en VS Code.
+  </Card>
+  <Card title="Papel y cronómetro" icon="seti:clock">
+    Predicciones en papel antes de ejecutar con Node y cronómetro integrado en cada actividad para entrenar bajo presión real.
+  </Card>
+  <Card title="Repetición espaciada" icon="approve-check-circle">
+    Cada ejercicio con puntaje 0 o 1 se repite desde cero tres sábados por la mañana (1.º, 2.º y tres sábados después).
+  </Card>
+  <Card title="Defensa en voz alta" icon="comment-alt">
+    En la entrevista importa tanto cómo razonas como el código: explica siempre tu solución y defiende tus proyectos reales.
+  </Card>
 </CardGrid>
 
 ## Cómo funciona
 
-Este cuaderno guarda los enunciados de cada clase y el registro de tu avance. Las conversaciones y entregas van en chats separados.
+Este cuaderno guarda los enunciados de cada clase y el registro oficial de tu avance. Tus soluciones viven en tu repositorio privado `roadmap-practica` y las entregas van en chats separados.
 
-1. Abre la página de la clase que toca y síguela en orden: introducción, calentamiento y un bloque por concepto, cada uno con su explicación, su predicción y sus ejercicios.
-2. Resuelve sin IA: en papel o en VS Code con el autocompletado apagado, y con cronómetro.
-3. Abre un **chat nuevo en el proyecto** titulado igual que la clase (por ejemplo, "Clase 00 · Diagnóstico").
-4. Pega tu solución tal como te salió (una foto del papel también vale) y el tiempo que tardaste.
-5. Te corrijo como entrevistador. La corrección y la nota se registran en la página de esa clase.
-6. Cuando la apruebes, márcala como hecha en el [tablero de progreso](/roadmap-dev/inicio/progreso/).
+<Steps>
 
-Si te atascas, pide en el chat "pista 1", "pista 2"… La solución completa solo llega después de tu intento.
+1. **Estudia en orden.** Abre la página de la clase que toca: introducción, calentamiento y un bloque por concepto (explicación, predicción en papel y ejercicios).
+
+2. **Resuelve sin IA y con cronómetro.** Trabaja en papel o en `roadmap-practica` con el autocompletado apagado, haciendo un commit por ejercicio terminado.
+
+3. **Abre un chat de entrega.** Titúlalo igual que la clase (por ejemplo, *"Clase 00 · Diagnóstico"* o *"Proyecto 02 · ContextApp"*).
+
+4. **Envía tu intento real.** Pega tu código, la salida de `node --test`, las fotos claras del papel (una por hoja) y cuánto tardaste en cada ejercicio.
+
+5. **Recibe corrección de entrevista.** La evaluación, la nota y los repasos pendientes se publican mediante pull request en la clase y en tu [tablero de progreso](/roadmap-dev/inicio/progreso/).
+
+6. **Cierra el ciclo.** Marca la clase como aprobada en el tablero y descarga tu respaldo JSON para mantener sincronizados tu celular y tu PC.
+
+</Steps>
+
+<Aside type="tip">
+  Si te atascas en un ejercicio, pide en el chat **"pista 1"**, **"pista 2"**… La solución completa solo se entrega después de tu intento. **"No lo sé"** también es una respuesta válida: indica exactamente qué reforzar.
+</Aside>
 
 ## Plantilla de cada clase
 
-Desde la Clase 01, cada clase tiene estas partes, en este orden. La Clase 00 es un diagnóstico: tiene la misma forma, pero sus bloques miden lo que ya sabes y no enseñan.
+Desde la Clase 01, cada clase sigue estas partes en orden (la Clase 00 tiene la misma estructura, pero mide sin enseñar ni mostrar diagramas):
 
-1. **Introducción.** Un poco de historia o un dato curioso del tema que ayude a entender por qué funciona así y por qué lo preguntan en entrevistas.
-2. **Calentamiento (10 min).** Rehaces desde cero un problema que ya resolviste, empezando por los que tengan repaso pendiente.
-3. **Antes de empezar.** Cómo se trabaja la clase, qué fuentes libres usa y la carpeta con los tests de node:test.
-4. **Un bloque por concepto.** Cada concepto trae su práctica justo debajo, en este orden:
-   - **Concepto:** una idea por párrafo, con diagrama cuando ayuda, un ejemplo de código comentado y un resumen corto. Ejecuta el ejemplo y cámbialo para ver qué pasa.
-   - **Predice la salida:** un fragmento que resuelves en papel antes de ejecutarlo. La respuesta está en una caja cerrada: ábrela solo después de escribir la tuya.
-   - **Ejercicios:** primero los de fuentes libres como javascript.info, Exercism, Eloquent JavaScript o Codewars, con enlace directo y tiempo; después los propios, con tiempo límite y tests con node:test. Los resuelves tú: el concepto enseña la idea, pero no trae la solución.
-5. **Cierre.** Ejercicios que mezclan varios conceptos de la clase.
-6. **Entrega y corrección.** Como hasta ahora, en un chat aparte con el nombre de la clase. Lo que resuelvas en papel se entrega con una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba, enviada en tu chat principal con Claude.
+1. **Introducción.** Historia o dato curioso del tema que explica por qué funciona así y por qué aparece en entrevistas.
+2. **Calentamiento (10 min).** Rehaces desde cero un problema ya visto, priorizando los que tengan repaso pendiente en [Progreso](/roadmap-dev/inicio/progreso/).
+3. **Antes de empezar.** Fuentes libres de la sesión y configuración de tu carpeta en `roadmap-practica` con `node:test`.
+4. **Un bloque por concepto.** Cada bloque incluye su práctica inmediata:
+   - **Concepto:** una idea por párrafo, diagrama Mermaid cuando ayuda, ejemplo comentado y resumen. Ejecútalo y modifícalo para experimentar.
+   - **Predice la salida:** fragmento corto para resolver en papel antes de abrir la caja `<Respuesta>`.
+   - **Ejercicios:** primero fuentes libres verificadas (`javascript.info`, `Exercism`, `Eloquent JavaScript`, `Codewars`) y después ejercicios propios con tiempo límite y tests en `node:test`.
+5. **Cierre.** Ejercicios integradores que combinan varios conceptos de la sesión.
+6. **Entrega y corrección.** Lista de verificación interactiva `<Checklist>` (guardada en tu dispositivo) y registro de evaluación.
 
 ## Reglas del entrenamiento
 
-- **Sin IA ni autocompletado.** Tu repositorio privado `roadmap-practica` ya trae `.vscode/settings.json` con sugerencias rápidas e IA en línea desactivadas; durante las sesiones mantén apagados Copilot y asistentes de código.
-- **Papel una vez por semana**, para simular una entrevista sin computadora.
-- **Siempre con cronómetro.** Cada ejercicio indica su tiempo límite.
-- **Calentamiento de 10 minutos al empezar cada clase.** Resuelve desde cero, con cronómetro, un problema que ya hiciste antes. Elige primero los que tengan repaso pendiente en la tabla de [Progreso](/roadmap-dev/inicio/progreso/).
-- **Explica en voz alta** lo que escribes. En la entrevista se evalúa tanto el razonamiento como el código.
-- **Un solo lenguaje para el stack:** JavaScript y luego TypeScript. Python solo para comparar en el proyecto del buscador.
-- **"No lo sé" es una respuesta válida.** Me dice qué reforzar.
+- **Sin IA ni autocompletado.** Durante las sesiones, mantén desactivados Copilot y asistentes de código.
+- **Papel al menos una vez por semana**, para simular pizarra o entrevista sin editor.
+- **Siempre con cronómetro.** Respeta el límite de cada ejercicio y anota el tiempo real usado.
+- **Calentamiento obligatorio de 10 minutos** al iniciar cada clase.
+- **Explica en voz alta** mientras escribes código o dibujas arquitectura.
+- **Un solo lenguaje para el stack:** JavaScript y luego TypeScript (Python solo para comparar en el proyecto del buscador).
