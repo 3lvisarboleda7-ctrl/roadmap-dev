@@ -1,0 +1,61 @@
+---
+title: Proyecto 02 · Defensa de ContextApp
+description: Pitch, repreguntas de arquitectura orientada a eventos y pizarra de tu repositorio público CONTEXTAPP.
+sidebar:
+  order: 2
+  label: Proyecto 02 · ContextApp
+---
+
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+
+Objetivo: defender sin IA ni notas la arquitectura orientada a eventos, las decisiones de escalabilidad a costo cero y tu rol exacto (backend Python, Supabase/RLS, infraestructura y CI/CD) en tu repositorio público `CONTEXTAPP`. Tiempo total: 40 minutos.
+
+## Lo que ya sabemos del proyecto
+
+- Modelo predictivo de seguridad móvil ante robos con teléfono desbloqueado, basado en **ubicación, tiempo y aplicación** (pipeline: *Contexto → Procesamiento → Decisión → Adaptación*).
+- **Inferencia en el celular (ONNX)** al abrir una app crítica (pedir PIN u ocultarla en el launcher) y entrenamiento por lotes reproducible en PC.
+- **Tu rol directo en el sistema:**
+  - **Backend por eventos en Python (`uv` workspace):** paquetes desacoplados (`comun`, `relay`, `ingesta`, `calidad`, `paradas`, `registro_modelos` y `adaptacion`) que nunca se importan entre sí y se comunican con sobres **CloudEvents** validados con JSON Schema (`contracts/`).
+  - **Puente Outbox y costo cero (Plan 2.2):** `Supabase` actúa como puerta de entrada/outbox (`LISTEN/NOTIFY` + barrido) hacia `RabbitMQ` y `Postgres` en la PC del equipo, barriendo del outbox lo ya replicado con más de 3 días para escalar hasta 80 participantes dentro del plan gratuito.
+  - **Motor de adaptación y paridad multiplataforma:** `adaptacion_svc` define umbrales, modo sombra, cambio de hábitos, juicio diario retroactivo (hasta 30 días si la PC estuvo apagada) y genera 42 vectores en `politica_vectores.json` compartidos con `PoliticaProteccion.kt` en Android.
+  - **Seguridad, infraestructura y CI/CD:** migraciones y pruebas SQL con `ROLLBACK` + RLS en `supabase/`, Docker Compose con RabbitMQ/Postgres/Prometheus/Grafana en `infra/`, publicación verificada por `sha256` en `registro_modelos` y pipelines en `.github/workflows/`.
+
+## Parte A · Pitch (10 min, por escrito)
+
+<Cronometro minutos={10} titulo="Parte A · Pitch" />
+
+Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: **problema real (bloqueo binario en Android)**, **arquitectura híbrida celular–nube–PC**, **tu rol exacto en backend/datos/infra** y **resultado**. Incluye un momento real de *"probamos A, medimos y elegimos B"* (por ejemplo, medir el volumen del outbox con `P05` y pasar al Plan 2.2 dejando Supabase solo como puerta de entrada, o el pivote de recomendador v1 a seguridad v2).
+
+## Parte B · Repreguntas (20 min)
+
+<Cronometro minutos={20} titulo="Parte B · Repreguntas" />
+
+Responde como frente al entrevistador. "No lo sé" es válido.
+
+1. **Patrón Outbox e idempotencia:** ¿por qué el celular escribe en un outbox de Supabase y `relay_svc` lo pasa a RabbitMQ en vez de publicar directo al broker? ¿Qué pasa si `relay_svc` se cae justo después de publicar en RabbitMQ pero antes de marcar el evento, y cómo evitas duplicados en `ingesta_svc`?
+2. **Eventos tardíos y fuera de orden:** en móviles sin señal los datos llegan horas o días después. ¿Cómo manejaste en `calidad_svc` y `adaptacion_svc` que `riesgo.confirmado` ("fui yo") llegue antes que `riesgo.evaluado`, por qué el juicio diario evalúa "anteayer" y qué ocurre si la PC del equipo estuvo apagada una semana?
+3. **Paridad Python ↔ Kotlin:** el motor de política está en Python (`adaptacion_svc`) pero la decisión en tiempo real corre en Kotlin en el celular (`PoliticaProteccion.kt`). ¿Cómo garantizaste que ambas implementaciones tomen exactamente la misma decisión sin duplicar bugs?
+4. **Inferencia en dispositivo vs servidor:** ¿por qué el entrenamiento es por lotes en la PC pero la inferencia corre en el celular con ONNX? ¿Qué verificaciones hace `registro_svc` al publicar un modelo nuevo y qué ocurre con los artefactos cuando un participante se retira del estudio?
+5. **Privacidad y pruebas de base de datos:** ¿cómo protegiste la privacidad de ubicación y datos demográficos (truncamiento de coordenadas, tablas separadas, RLS) y cómo funcionan tus pruebas SQL automatizadas con `ROLLBACK` en `supabase/`?
+
+**Preguntas de reserva para el simulacro:** `LISTEN/NOTIFY` frente a *polling* puro en `relay_svc`; cómo evitas *data leakage* entre las paradas diarias de monitoreo (`paradas_svc`) y las calculadas en `ml/` (división temporal 16/7/7); métricas expuestas a Prometheus y paneles en Grafana.
+
+## Parte C · Pizarra (10 min, en papel)
+
+<Cronometro minutos={10} titulo="Parte C · Pizarra" />
+
+Dibuja el flujo completo de punta a punta: celular (Flutter/Kotlin + ONNX + launcher) → RPC a Supabase (RLS + tabla outbox + Storage privado) → `relay_svc` (`LISTEN/NOTIFY` + barrido >3 días) → RabbitMQ → consumidores (`ingesta`, `calidad`, `paradas`, `adaptacion`, `registro_modelos`) + Postgres local + Prometheus/Grafana → camino de regreso del modelo ONNX verificado con `sha256` hacia el celular.
+
+## Entrega
+
+- Chat: **"Proyecto 02 · ContextApp"**, dentro del proyecto. Guarda tu texto y la foto del diagrama en `entrevistas/proyecto-02` dentro de `roadmap-practica`.
+
+<Checklist
+  id="proyecto-02"
+  items={["Pitch escrito", "Cinco repreguntas respondidas", "Foto del diagrama"]}
+/>
+
+## Corrección
+
+Pendiente de tu entrega.

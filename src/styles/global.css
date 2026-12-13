@@ -1,0 +1,16 @@
+@layer base, starlight, theme, components, utilities;
+
+@import "@astrojs/starlight-tailwind";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Caja "Ver respuesta" de Predice la salida */
+.sl-markdown-content details.respuesta {
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.sl-markdown-content details.respuesta > summary {
+  cursor: pointer;
+  font-weight: 600;
+}

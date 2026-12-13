@@ -1,0 +1,49 @@
+---
+title: Pista cloud (AWS)
+description: Teoría desde ya, conexión con el backend en la fase 4 y despliegue en la fase 6.
+sidebar:
+  order: 0
+  label: Plan de la pista
+---
+
+import { Steps, Aside } from "@astrojs/starlight/components";
+
+Empieza ya, en paralelo y con 1–2 horas por semana, porque lo necesitas en tu práctica. La parte práctica llega en la fase 6, cuando despliegues tu propio proyecto.
+
+<Steps>
+
+1. **Semanas 1–6 · Teoría.** Primero, los 7 cursos asignados en tu trabajo, en el orden de la lista de abajo. Después, _AWS Cloud Practitioner Essentials_ en AWS Skill Builder (gratis, unas 6–10 horas) como visión general.
+
+2. **Fase 4 · Conexión con el backend.** Relaciona lo aprendido con tus proyectos: RDS como PostgreSQL gestionado y S3 para guardar archivos, como los PDFs del buscador.
+
+3. **Fase 6 · Práctica.** Despliega el proyecto final con el frontend en S3, la API en EC2 o en un contenedor y la base en RDS. Antes de crear cualquier recurso, configura una alarma de presupuesto para no pagar por error.
+
+4. **Opcional · Certificación.** Al terminar, puedes rendir el examen Cloud Practitioner (CLF-C02). El curso es gratis, pero el examen tiene costo.
+
+</Steps>
+
+**Regla para los cursos en video:** toma notas a mano y, al terminar cada módulo, resúmelo en 5 líneas sin mirar. Si no puedes, repite el módulo.
+
+## Cursos asignados en el trabajo, en orden de estudio
+
+Van de la infraestructura base a los servicios que reaccionan a eventos. Cada curso se apoya en el anterior.
+
+1. **Amazon Networking Basics.** Qué es una VPC, una subred y un security group. Es la base para entender dónde viven tus servidores.
+2. **Amazon EC2 Basics.** Servidores virtuales: tipos de instancia, conexión por SSH y cuánto cuesta tenerlos encendidos.
+3. **Amazon S3.** Almacenamiento de archivos en buckets, permisos y hosting de sitios estáticos.
+4. **AWS Lambda Foundations.** Código que se ejecuta sin administrar servidores, solo cuando ocurre algo.
+5. **Amazon EventBridge.** El "cartero" de eventos: detecta que algo pasó y decide qué servicio debe reaccionar.
+6. **Amazon SNS.** Avisos a varios suscriptores a la vez (patrón publicador–suscriptor).
+7. **Amazon SES.** Envío de correos electrónicos desde tu aplicación.
+
+## Mini proyecto cloud
+
+Al terminar los 7 cursos: al subir un PDF a un bucket S3, EventBridge detecta el evento y dispara una Lambda. La Lambda envía un aviso por SNS a varios suscriptores o un correo con SES. Primero dibújalo en papel y luego constrúyelo dentro de la capa gratuita.
+
+<Aside type="caution">
+  Configura la alarma de presupuesto antes de crear cualquier recurso.
+</Aside>
+
+**Pregunta de entrevista asociada:** ¿cuándo usarías SNS y cuándo SES? ¿Qué ganas al conectar los servicios con eventos en vez de llamarlos directamente?
+
+Fuente: [AWS Cloud Practitioner](https://aws.amazon.com/training/learn-about/cloud-practitioner/)

@@ -1,0 +1,179 @@
+---
+/**
+ * Tablero de avance local: lee lo marcado en cada <Checklist>, permite marcar la clase como aprobada
+ * y ofrece respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
+ * Al agregar una clase nueva, súmala a la lista `clases` de la página de Progreso.
+ */
+interface Clase {
+  /** El mismo id que usa su <Checklist>. */
+  id: string;
+  titulo: string;
+  href: string;
+  /** Cantidad de ítems en su <Checklist> (opcional, sirve antes de visitar la clase). */
+  total?: number;
+}
+interface Props {
+  clases: Clase[];
+}
+const { clases } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<table class="rd-progreso not-content">
+  <thead>
+    <tr>
+      <th>Clase</th>
+      <th>Entrega</th>
+      <th>Aprobada</th>
+    </tr>
+  </thead>
+  <tbody>
+    {clases.map((c) => (
+      <tr data-clase={c.id} data-total-esperado={c.total ?? 0}>
+        <td>
+          <a href={`${base}${c.href}`}>{c.titulo}</a>
+        </td>
+        <td data-estado>Sin empezar</td>
+        <td>
+          <input type="checkbox" aria-label={`Marcar ${c.titulo} como aprobada`} data-aprobada />
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+
+<div class="rd-respaldo not-content">
+  <button type="button" class="rd-respaldo-btn" data-exportar>
+    Exportar avance (JSON)
+  </button>
+  <label class="rd-respaldo-btn">
+    Importar avance (JSON)
+    <input type="file" accept="application/json,.json" data-importar hidden />
+  </label>
+  <span class="rd-respaldo-msg" data-respaldo-msg aria-live="polite"></span>
+</div>
+
+<script>
+  const PREFIX = "roadmap-dev:";
+
+  function pintarTabla() {
+    document.querySelectorAll<HTMLTableRowElement>("[data-clase]").forEach((fila) => {
+      const id = fila.dataset.clase!;
+      const guardado = Number(localStorage.getItem(`${PREFIX}total:${id}`) ?? 0);
+      const esperado = Number(fila.dataset.totalEsperado ?? 0);
+      const total = guardado > 0 ? guardado : esperado;
+
+      let hechos = 0;
+      for (let i = 0; i < total; i++) {
+        if (localStorage.getItem(`${PREFIX}check:${id}:${i}`) === "1") hechos++;
+      }
+      const estado = fila.querySelector<HTMLTableCellElement>("[data-estado]")!;
+      if (total > 0 && hechos > 0) {
+        estado.textContent =
+          hechos === total ? `Lista (${hechos}/${total})` : `En curso (${hechos}/${total})`;
+      } else {
+        estado.textContent = "Sin empezar";
+      }
+
+      const aprobada = fila.querySelector<HTMLInputElement>("[data-aprobada]")!;
+      const key = `${PREFIX}aprobada:${id}`;
+      aprobada.checked = localStorage.getItem(key) === "1";
+      if (aprobada.dataset.listo !== "1") {
+        aprobada.dataset.listo = "1";
+        aprobada.addEventListener("change", () => {
+          if (aprobada.checked) localStorage.setItem(key, "1");
+          else localStorage.removeItem(key);
+        });
+      }
+    });
+  }
+
+  pintarTabla();
+
+  const btnExportar = document.querySelector<HTMLButtonElement>("[data-exportar]");
+  const inputImportar = document.querySelector<HTMLInputElement>("[data-importar]");
+  const msg = document.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
+
+  btnExportar?.addEventListener("click", () => {
+    const datos: Record<string, string> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) {
+        datos[k] = localStorage.getItem(k) ?? "";
+      }
+    }
+    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const hoy = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `progreso-roadmap-${hoy}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (msg) msg.textContent = "Respaldo descargado.";
+  });
+
+  inputImportar?.addEventListener("change", async () => {
+    const archivo = inputImportar.files?.[0];
+    if (!archivo) return;
+    try {
+      const texto = await archivo.text();
+      const datos = JSON.parse(texto) as Record<string, unknown>;
+      if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+        throw new Error("Formato inválido");
+      }
+      let importados = 0;
+      for (const [k, v] of Object.entries(datos)) {
+        if (k.startsWith(PREFIX) && typeof v === "string") {
+          localStorage.setItem(k, v);
+          importados++;
+        }
+      }
+      pintarTabla();
+      if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
+    } catch {
+      if (msg) msg.textContent = "No se pudo leer el archivo JSON.";
+    } finally {
+      inputImportar.value = "";
+    }
+  });
+</script>
+
+<style>
+  .rd-progreso {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+  }
+  .rd-progreso th,
+  .rd-progreso td {
+    border-bottom: 1px solid var(--sl-color-gray-5);
+    padding: 0.5rem;
+    text-align: left;
+  }
+  .rd-progreso input {
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: var(--sl-color-accent);
+  }
+  .rd-respaldo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-top: 0.9rem;
+  }
+  .rd-respaldo-btn {
+    cursor: pointer;
+    font-size: var(--sl-text-sm);
+    padding: 0.35rem 0.75rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--sl-color-gray-4);
+    background: var(--sl-color-bg-nav);
+    color: var(--sl-color-text);
+  }
+  .rd-respaldo-msg {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+</style>

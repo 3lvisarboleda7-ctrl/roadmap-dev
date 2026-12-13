@@ -1,0 +1,54 @@
+---
+title: Cuaderno de entrenamiento fullstack
+description: Cómo funciona el entrenamiento, la plantilla de cada clase y sus reglas.
+tableOfContents:
+  maxHeadingLevel: 2
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+Entrenamiento fullstack sin IA, pensado para llegar a entrevistas técnicas resolviendo con tu cabeza, en papel y con cronómetro. Empezó el 13 de diciembre de 2026.
+
+<CardGrid>
+  <LinkCard title="Empieza por el diagnóstico" href="/roadmap-dev/diagnostico/clase-00/" />
+  <LinkCard title="Clase 01 · Tipos, variables y scope" href="/roadmap-dev/fase-1/clase-01/" />
+  <LinkCard title="Roadmap de 29 semanas" href="/roadmap-dev/inicio/roadmap/" />
+  <LinkCard title="Tu progreso" href="/roadmap-dev/inicio/progreso/" />
+</CardGrid>
+
+## Cómo funciona
+
+Este cuaderno guarda los enunciados de cada clase y el registro de tu avance. Las conversaciones y entregas van en chats separados.
+
+1. Abre la página de la clase que toca y síguela en orden: introducción, calentamiento y un bloque por concepto, cada uno con su explicación, su predicción y sus ejercicios.
+2. Resuelve sin IA: en papel o en VS Code con el autocompletado apagado, y con cronómetro.
+3. Abre un **chat nuevo en el proyecto** titulado igual que la clase (por ejemplo, "Clase 00 · Diagnóstico").
+4. Pega tu solución tal como te salió (una foto del papel también vale) y el tiempo que tardaste.
+5. Te corrijo como entrevistador. La corrección y la nota se registran en la página de esa clase.
+6. Cuando la apruebes, márcala como hecha en el [tablero de progreso](/roadmap-dev/inicio/progreso/).
+
+Si te atascas, pide en el chat "pista 1", "pista 2"… La solución completa solo llega después de tu intento.
+
+## Plantilla de cada clase
+
+Desde la Clase 01, cada clase tiene estas partes, en este orden. La Clase 00 es un diagnóstico: tiene la misma forma, pero sus bloques miden lo que ya sabes y no enseñan.
+
+1. **Introducción.** Un poco de historia o un dato curioso del tema que ayude a entender por qué funciona así y por qué lo preguntan en entrevistas.
+2. **Calentamiento (10 min).** Rehaces desde cero un problema que ya resolviste, empezando por los que tengan repaso pendiente.
+3. **Antes de empezar.** Cómo se trabaja la clase, qué fuentes libres usa y la carpeta con los tests de node:test.
+4. **Un bloque por concepto.** Cada concepto trae su práctica justo debajo, en este orden:
+   - **Concepto:** una idea por párrafo, con diagrama cuando ayuda, un ejemplo de código comentado y un resumen corto. Ejecuta el ejemplo y cámbialo para ver qué pasa.
+   - **Predice la salida:** un fragmento que resuelves en papel antes de ejecutarlo. La respuesta está en una caja cerrada: ábrela solo después de escribir la tuya.
+   - **Ejercicios:** primero los de fuentes libres como javascript.info, Exercism, Eloquent JavaScript o Codewars, con enlace directo y tiempo; después los propios, con tiempo límite y tests con node:test. Los resuelves tú: el concepto enseña la idea, pero no trae la solución.
+5. **Cierre.** Ejercicios que mezclan varios conceptos de la clase.
+6. **Entrega y corrección.** Como hasta ahora, en un chat aparte con el nombre de la clase. Lo que resuelvas en papel se entrega con una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba, enviada en tu chat principal con Claude.
+
+## Reglas del entrenamiento
+
+- **Sin IA ni autocompletado.** Tu repositorio privado `roadmap-practica` ya trae `.vscode/settings.json` con sugerencias rápidas e IA en línea desactivadas; durante las sesiones mantén apagados Copilot y asistentes de código.
+- **Papel una vez por semana**, para simular una entrevista sin computadora.
+- **Siempre con cronómetro.** Cada ejercicio indica su tiempo límite.
+- **Calentamiento de 10 minutos al empezar cada clase.** Resuelve desde cero, con cronómetro, un problema que ya hiciste antes. Elige primero los que tengan repaso pendiente en la tabla de [Progreso](/roadmap-dev/inicio/progreso/).
+- **Explica en voz alta** lo que escribes. En la entrevista se evalúa tanto el razonamiento como el código.
+- **Un solo lenguaje para el stack:** JavaScript y luego TypeScript. Python solo para comparar en el proyecto del buscador.
+- **"No lo sé" es una respuesta válida.** Me dice qué reforzar.

@@ -1,0 +1,23 @@
+# Dependencias y salida del build
+node_modules/
+dist/
+.astro/
+
+# Registros
+npm-debug.log*
+*.log
+
+# Entorno y sistema
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Ajustes locales de Claude Code
+.claude/settings.local.json

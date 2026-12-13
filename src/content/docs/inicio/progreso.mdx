@@ -1,0 +1,56 @@
+---
+title: Progreso
+description: Estado de cada clase, notas, respaldo JSON y repasos de los sábados.
+sidebar:
+  order: 3
+---
+
+import { Aside } from "@astrojs/starlight/components";
+import ProgresoLocal from "../../../components/ProgresoLocal.astro";
+
+Hay cuatro entregas abiertas (Diagnóstico, Clase 01 y dos defensas de proyecto). Actualiza el estado al entregar; la nota y el tiempo se registran en la corrección.
+
+**Repasos: sábados por la mañana.** Cada ejercicio que falles se repite desde cero tres veces, siempre un sábado por la mañana: el primer sábado después de fallarlo, el sábado siguiente y tres sábados después. Anota la fecha del próximo en la columna Próximo repaso. Si fallas en un repaso, vuelves a empezar por el primero.
+
+## Registro de clases
+
+Esta tabla vive en el repositorio y se actualiza con la nota, el tiempo y el próximo repaso en cada corrección, mediante un pull request.
+
+| Clase                                                                       | Fase                   | Estado    | Tiempo usado | Nota | Próximo repaso (sábado) |
+| --------------------------------------------------------------------------- | ---------------------- | --------- | ------------ | ---- | ----------------------- |
+| [Clase 00 · Diagnóstico](/roadmap-dev/diagnostico/clase-00/)                | 1 · Lógica             | Pendiente |              |      |                         |
+| [Clase 01 · Tipos, variables y scope](/roadmap-dev/fase-1/clase-01/)        | 1 · Lógica             | Pendiente |              |      |                         |
+| [Proyecto 01 · Buscador](/roadmap-dev/entrevistas/proyecto-01/)             | Paralelo · Entrevistas | Pendiente |              |      |                         |
+| [Proyecto 02 · ContextApp](/roadmap-dev/entrevistas/proyecto-02/)           | Paralelo · Entrevistas | Pendiente |              |      |                         |
+
+## Tu avance en este dispositivo
+
+Cuenta lo que marcaste en la lista de entrega de cada clase. Marca "Aprobada" cuando la corrección la apruebe y usa los botones de respaldo para llevar tu avance entre la PC y el celular.
+
+<ProgresoLocal
+  clases={[
+    { id: "clase-00", titulo: "Clase 00 · Diagnóstico", href: "/diagnostico/clase-00/", total: 5 },
+    {
+      id: "clase-01",
+      titulo: "Clase 01 · Tipos, variables y scope",
+      href: "/fase-1/clase-01/",
+      total: 7,
+    },
+    {
+      id: "proyecto-01",
+      titulo: "Proyecto 01 · Buscador",
+      href: "/entrevistas/proyecto-01/",
+      total: 3,
+    },
+    {
+      id: "proyecto-02",
+      titulo: "Proyecto 02 · ContextApp",
+      href: "/entrevistas/proyecto-02/",
+      total: 3,
+    },
+  ]}
+/>
+
+<Aside type="caution">
+  Este avance se guarda en el navegador (`localStorage`). Descarga un respaldo JSON después de cada entrega para conservarlo o importarlo en tu otro dispositivo.
+</Aside>

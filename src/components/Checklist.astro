@@ -1,0 +1,68 @@
+---
+/**
+ * Lista de verificación que recuerda lo marcado en este dispositivo (localStorage).
+ * Uso: <Checklist id="clase-01" items={["Calentamiento hecho", "..."]} />
+ * El `id` debe ser único por clase: la página de Progreso lo usa para mostrar el avance.
+ */
+interface Props {
+  id: string;
+  items: string[];
+}
+const { id, items } = Astro.props;
+---
+
+<ul class="rd-checklist not-content" data-checklist={id} data-total={items.length}>
+  {items.map((item, i) => (
+    <li>
+      <label>
+        <input type="checkbox" data-key={`${id}:${i}`} />
+        <span>{item}</span>
+      </label>
+    </li>
+  ))}
+</ul>
+<p class="rd-checklist-nota">Se guarda solo en este dispositivo.</p>
+
+<script>
+  const PREFIX = "roadmap-dev:";
+  document.querySelectorAll<HTMLUListElement>("[data-checklist]").forEach((lista) => {
+    const id = lista.dataset.checklist!;
+    localStorage.setItem(`${PREFIX}total:${id}`, lista.dataset.total ?? "0");
+    lista.querySelectorAll<HTMLInputElement>("input[data-key]").forEach((box) => {
+      const key = `${PREFIX}check:${box.dataset.key}`;
+      box.checked = localStorage.getItem(key) === "1";
+      box.addEventListener("change", () => {
+        if (box.checked) localStorage.setItem(key, "1");
+        else localStorage.removeItem(key);
+      });
+    });
+  });
+</script>
+
+<style>
+  .rd-checklist {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 1rem;
+  }
+  .rd-checklist li {
+    margin: 0.4rem 0;
+  }
+  .rd-checklist label {
+    display: flex;
+    gap: 0.6rem;
+    align-items: flex-start;
+    cursor: pointer;
+  }
+  .rd-checklist input {
+    width: 1.2rem;
+    height: 1.2rem;
+    margin-top: 0.2rem;
+    flex-shrink: 0;
+    accent-color: var(--sl-color-accent);
+  }
+  .rd-checklist-nota {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+</style>
