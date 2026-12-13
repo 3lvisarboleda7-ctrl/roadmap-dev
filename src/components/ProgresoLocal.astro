@@ -1,167 +1,905 @@
 ---
 /**
- * Tablero de avance local: lee lo marcado en cada <Checklist>, permite marcar la clase como aprobada
- * y ofrece respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
- * Al agregar una clase nueva, súmala a la lista `clases` de la página de Progreso.
+ * Tablero interactivo de progreso e indicadores:
+ * - Combina datos oficiales del repositorio (notas, tiempos, repasos) con el avance local (localStorage).
+ * - Actualiza en tiempo real tarjetas KPI, avance por fase, recomendación de siguiente paso y filtros.
+ * - Incluye respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
  */
 interface Clase {
   /** El mismo id que usa su <Checklist>. */
   id: string;
   titulo: string;
   href: string;
-  /** Cantidad de ítems en su <Checklist> (opcional, sirve antes de visitar la clase). */
+  /** Fase o pista a la que pertenece (ej. "Fase 1 · Lógica"). */
+  fase?: string;
+  /** Cantidad de ítems en su <Checklist>. */
   total?: number;
+  /** Estado registrado en el repositorio tras la entrega/corrección. */
+  estadoRepo?: "Pendiente" | "Entregada" | "Aprobada";
+  /** Minutos reales registrados en la corrección. */
+  minutosUsados?: number;
+  /** Puntaje obtenido en la corrección (ej. 10 sobre 12). */
+  notaObtenida?: number;
+  /** Puntaje máximo de la clase (ej. 12). */
+  notaMaxima?: number;
+  /** Fecha ISO YYYY-MM-DD del próximo repaso de sábado, si aplica. */
+  proximoRepaso?: string;
 }
+
 interface Props {
   clases: Clase[];
+  /** Fecha ISO YYYY-MM-DD de inicio del entrenamiento. */
+  fechaInicio?: string;
+  /** Duración planificada del roadmap en semanas. */
+  semanasTotales?: number;
 }
-const { clases } = Astro.props;
+
+const { clases, fechaInicio = "2026-12-13", semanasTotales = 29 } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+const minutosRegistrados = clases.reduce((acc, c) => acc + (c.minutosUsados ?? 0), 0);
+const clasesConNota = clases.filter(
+  (c) => typeof c.notaObtenida === "number" && typeof c.notaMaxima === "number" && c.notaMaxima > 0,
+);
+const sumaObtenida = clasesConNota.reduce((acc, c) => acc + (c.notaObtenida ?? 0), 0);
+const sumaMaxima = clasesConNota.reduce((acc, c) => acc + (c.notaMaxima ?? 0), 0);
+const promedioPct = sumaMaxima > 0 ? Math.round((sumaObtenida / sumaMaxima) * 100) : null;
+const repasosAgendados = clases
+  .filter((c) => Boolean(c.proximoRepaso))
+  .map((c) => ({ titulo: c.titulo, fecha: c.proximoRepaso! }));
 ---
 
-<table class="rd-progreso not-content">
-  <thead>
-    <tr>
-      <th>Clase</th>
-      <th>Entrega</th>
-      <th>Aprobada</th>
-    </tr>
-  </thead>
-  <tbody>
-    {clases.map((c) => (
-      <tr data-clase={c.id} data-total-esperado={c.total ?? 0}>
-        <td>
-          <a href={`${base}${c.href}`}>{c.titulo}</a>
-        </td>
-        <td data-estado>Sin empezar</td>
-        <td>
-          <input type="checkbox" aria-label={`Marcar ${c.titulo} como aprobada`} data-aprobada />
-        </td>
-      </tr>
-    ))}
-  </tbody>
-</table>
+<div
+  class="rd-dashboard not-content"
+  data-dashboard
+  data-fecha-inicio={fechaInicio}
+  data-semanas-totales={semanasTotales}
+  data-minutos-repo={minutosRegistrados}
+  data-repasos={JSON.stringify(repasosAgendados)}
+>
+  <!-- Tarjetas KPI principales -->
+  <div class="rd-kpi-grid">
+    <div class="rd-kpi-card">
+      <span class="rd-kpi-label">Clases aprobadas</span>
+      <div class="rd-kpi-main">
+        <strong class="rd-kpi-val" data-kpi-aprobadas>
+          0 / {clases.length}
+        </strong>
+        <span class="rd-kpi-badge" data-kpi-aprobadas-pct>
+          0%
+        </span>
+      </div>
+      <div class="rd-bar" aria-hidden="true">
+        <div class="rd-bar-fill rd-bar-ok" data-bar-aprobadas style="width: 0%"></div>
+      </div>
+      <span class="rd-kpi-sub" data-kpi-aprobadas-sub>
+        Cargando estado…
+      </span>
+    </div>
 
-<div class="rd-respaldo not-content">
-  <button type="button" class="rd-respaldo-btn" data-exportar>
-    Exportar avance (JSON)
-  </button>
-  <label class="rd-respaldo-btn">
-    Importar avance (JSON)
-    <input type="file" accept="application/json,.json" data-importar hidden />
-  </label>
-  <span class="rd-respaldo-msg" data-respaldo-msg aria-live="polite"></span>
+    <div class="rd-kpi-card">
+      <span class="rd-kpi-label">Pasos de entrega (checklists)</span>
+      <div class="rd-kpi-main">
+        <strong class="rd-kpi-val" data-kpi-checks>
+          0 / 0
+        </strong>
+        <span class="rd-kpi-badge" data-kpi-checks-pct>
+          0%
+        </span>
+      </div>
+      <div class="rd-bar" aria-hidden="true">
+        <div class="rd-bar-fill" data-bar-checks style="width: 0%"></div>
+      </div>
+      <span class="rd-kpi-sub" data-kpi-checks-sub>
+        Casillas marcadas en este dispositivo
+      </span>
+    </div>
+
+    <div class="rd-kpi-card">
+      <span class="rd-kpi-label">Ritmo del roadmap</span>
+      <div class="rd-kpi-main">
+        <strong class="rd-kpi-val" data-kpi-semana>
+          Semana 1 / {semanasTotales}
+        </strong>
+        <span class="rd-kpi-badge" data-kpi-semana-pct>
+          0%
+        </span>
+      </div>
+      <div class="rd-bar" aria-hidden="true">
+        <div class="rd-bar-fill rd-bar-info" data-bar-semana style="width: 3%"></div>
+      </div>
+      <span class="rd-kpi-sub" data-kpi-tiempo-sub>
+        {minutosRegistrados > 0
+          ? `${Math.floor(minutosRegistrados / 60)} h ${minutosRegistrados % 60} min corregidos`
+          : "Meta: ~10 h/semana · 0 h corregidas aún"}
+      </span>
+    </div>
+
+    <div class="rd-kpi-card">
+      <span class="rd-kpi-label">Notas y repasos de sábado</span>
+      <div class="rd-kpi-main">
+        <strong class="rd-kpi-val">
+          {promedioPct !== null ? `${promedioPct}% (${sumaObtenida}/${sumaMaxima})` : "Sin notas"}
+        </strong>
+        <span class="rd-kpi-badge" data-kpi-repaso-badge>
+          Al día
+        </span>
+      </div>
+      <span class="rd-kpi-sub" data-kpi-repaso-sub>
+        Calculando próximo sábado…
+      </span>
+    </div>
+  </div>
+
+  <!-- Recomendación automática de siguiente paso -->
+  <div class="rd-next-box" data-next-box>
+    <span class="rd-next-tag">Siguiente foco</span>
+    <span class="rd-next-text" data-next-text>
+      Revisando tu avance…
+    </span>
+  </div>
+
+  <!-- Barras de avance por fase o pista -->
+  <div class="rd-fases-box">
+    <div class="rd-fases-header">
+      <span class="rd-fases-title">Avance por fase / pista activa</span>
+      <span class="rd-fases-hint">Combina pasos marcados y clases aprobadas</span>
+    </div>
+    <div class="rd-fases-list" data-fases-list></div>
+  </div>
+
+  <!-- Filtros rápidos -->
+  <div class="rd-filtros" role="tablist" aria-label="Filtrar clases por estado">
+    <button type="button" class="rd-filtro activo" data-filtro="todas">
+      Todas (<span data-count-todas>{clases.length}</span>)
+    </button>
+    <button type="button" class="rd-filtro" data-filtro="en-curso">
+      En curso (<span data-count-curso>0</span>)
+    </button>
+    <button type="button" class="rd-filtro" data-filtro="pendientes">
+      Pendientes (<span data-count-pendientes>0</span>)
+    </button>
+    <button type="button" class="rd-filtro" data-filtro="aprobadas">
+      Aprobadas (<span data-count-aprobadas>0</span>)
+    </button>
+  </div>
+
+  <!-- Tabla de clases -->
+  <div class="rd-tabla-wrap">
+    <table class="rd-progreso">
+      <thead>
+        <tr>
+          <th>Clase / Proyecto</th>
+          <th>Avance de entrega</th>
+          <th>Nota / Repaso</th>
+          <th>Aprobada</th>
+        </tr>
+      </thead>
+      <tbody>
+        {clases.map((c) => {
+          const tieneNota = typeof c.notaObtenida === "number" && typeof c.notaMaxima === "number";
+          return (
+            <tr
+              data-clase={c.id}
+              data-titulo={c.titulo}
+              data-href={`${base}${c.href}`}
+              data-fase={c.fase ?? "General"}
+              data-total-esperado={c.total ?? 0}
+              data-aprobada-repo={c.estadoRepo === "Aprobada" ? "1" : "0"}
+            >
+              <td>
+                <a class="rd-clase-link" href={`${base}${c.href}`}>
+                  {c.titulo}
+                </a>
+                {c.fase && <span class="rd-clase-fase">{c.fase}</span>}
+              </td>
+              <td>
+                <div class="rd-celda-avance">
+                  <div class="rd-celda-top">
+                    <span class="rd-estado-pill" data-estado>
+                      Sin empezar
+                    </span>
+                    <span class="rd-estado-num" data-fraccion>
+                      0/{c.total ?? 0}
+                    </span>
+                  </div>
+                  <div class="rd-bar rd-bar-sm" aria-hidden="true">
+                    <div class="rd-bar-fill" data-fila-bar style="width: 0%" />
+                  </div>
+                </div>
+              </td>
+              <td class="rd-celda-meta">
+                {tieneNota ? (
+                  <span class="rd-nota-chip">
+                    {c.notaObtenida}/{c.notaMaxima}
+                  </span>
+                ) : (
+                  <span class="rd-meta-vacio">—</span>
+                )}
+                {c.proximoRepaso && <span class="rd-repaso-chip">Sáb {c.proximoRepaso}</span>}
+              </td>
+              <td class="rd-celda-check">
+                <input
+                  type="checkbox"
+                  aria-label={`Marcar ${c.titulo} como aprobada`}
+                  data-aprobada
+                />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Respaldo JSON -->
+  <div class="rd-respaldo">
+    <button type="button" class="rd-respaldo-btn" data-exportar>
+      Exportar avance (JSON)
+    </button>
+    <label class="rd-respaldo-btn">
+      Importar avance (JSON)
+      <input type="file" accept="application/json,.json" data-importar hidden />
+    </label>
+    <span class="rd-respaldo-msg" data-respaldo-msg aria-live="polite"></span>
+  </div>
 </div>
 
 <script>
   const PREFIX = "roadmap-dev:";
 
-  function pintarTabla() {
-    document.querySelectorAll<HTMLTableRowElement>("[data-clase]").forEach((fila) => {
-      const id = fila.dataset.clase!;
-      const guardado = Number(localStorage.getItem(`${PREFIX}total:${id}`) ?? 0);
-      const esperado = Number(fila.dataset.totalEsperado ?? 0);
-      const total = guardado > 0 ? guardado : esperado;
-
-      let hechos = 0;
-      for (let i = 0; i < total; i++) {
-        if (localStorage.getItem(`${PREFIX}check:${id}:${i}`) === "1") hechos++;
-      }
-      const estado = fila.querySelector<HTMLTableCellElement>("[data-estado]")!;
-      if (total > 0 && hechos > 0) {
-        estado.textContent =
-          hechos === total ? `Lista (${hechos}/${total})` : `En curso (${hechos}/${total})`;
-      } else {
-        estado.textContent = "Sin empezar";
-      }
-
-      const aprobada = fila.querySelector<HTMLInputElement>("[data-aprobada]")!;
-      const key = `${PREFIX}aprobada:${id}`;
-      aprobada.checked = localStorage.getItem(key) === "1";
-      if (aprobada.dataset.listo !== "1") {
-        aprobada.dataset.listo = "1";
-        aprobada.addEventListener("change", () => {
-          if (aprobada.checked) localStorage.setItem(key, "1");
-          else localStorage.removeItem(key);
-        });
-      }
-    });
+  function etapaPorSemana(sem: number): string {
+    if (sem <= 4) return "Etapa calendario: Fase 1 · Lógica y JS";
+    if (sem <= 11) return "Etapa calendario: Fase 2 · Algoritmos";
+    if (sem <= 15) return "Etapa calendario: Fase 3 · Fundamentos web";
+    if (sem <= 21) return "Etapa calendario: Fase 4 · Backend y SQL";
+    if (sem <= 25) return "Etapa calendario: Fase 5 · React";
+    return "Etapa calendario: Fase 6 · Integración y deploy";
   }
 
-  pintarTabla();
+  function proximoSabadoTexto(ahora: Date): string {
+    const dia = ahora.getDay(); // 0 dom .. 6 sáb
+    const faltan = dia === 6 ? 0 : 6 - dia;
+    const sab = new Date(ahora);
+    sab.setDate(ahora.getDate() + faltan);
+    const fechaFmt = sab.toLocaleDateString("es-PE", { day: "numeric", month: "short" });
+    return faltan === 0 ? `Hoy es sábado de repaso (${fechaFmt})` : `Próx. sábado: ${fechaFmt}`;
+  }
 
-  const btnExportar = document.querySelector<HTMLButtonElement>("[data-exportar]");
-  const inputImportar = document.querySelector<HTMLInputElement>("[data-importar]");
-  const msg = document.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
+  document.querySelectorAll<HTMLDivElement>("[data-dashboard]").forEach((root) => {
+    if (root.dataset.iniciado === "1") return;
+    root.dataset.iniciado = "1";
 
-  btnExportar?.addEventListener("click", () => {
-    const datos: Record<string, string> = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(PREFIX)) {
-        datos[k] = localStorage.getItem(k) ?? "";
+    let filtroActual = "todas";
+
+    const kpiAprobadas = root.querySelector<HTMLElement>("[data-kpi-aprobadas]")!;
+    const kpiAprobadasPct = root.querySelector<HTMLElement>("[data-kpi-aprobadas-pct]")!;
+    const barAprobadas = root.querySelector<HTMLElement>("[data-bar-aprobadas]")!;
+    const kpiAprobadasSub = root.querySelector<HTMLElement>("[data-kpi-aprobadas-sub]")!;
+
+    const kpiChecks = root.querySelector<HTMLElement>("[data-kpi-checks]")!;
+    const kpiChecksPct = root.querySelector<HTMLElement>("[data-kpi-checks-pct]")!;
+    const barChecks = root.querySelector<HTMLElement>("[data-bar-checks]")!;
+    const kpiChecksSub = root.querySelector<HTMLElement>("[data-kpi-checks-sub]")!;
+
+    const kpiSemana = root.querySelector<HTMLElement>("[data-kpi-semana]")!;
+    const kpiSemanaPct = root.querySelector<HTMLElement>("[data-kpi-semana-pct]")!;
+    const barSemana = root.querySelector<HTMLElement>("[data-bar-semana]")!;
+    const kpiTiempoSub = root.querySelector<HTMLElement>("[data-kpi-tiempo-sub]")!;
+
+    const kpiRepasoBadge = root.querySelector<HTMLElement>("[data-kpi-repaso-badge]")!;
+    const kpiRepasoSub = root.querySelector<HTMLElement>("[data-kpi-repaso-sub]")!;
+
+    const nextText = root.querySelector<HTMLElement>("[data-next-text]")!;
+    const fasesList = root.querySelector<HTMLElement>("[data-fases-list]")!;
+
+    const countTodas = root.querySelector<HTMLElement>("[data-count-todas]")!;
+    const countCurso = root.querySelector<HTMLElement>("[data-count-curso]")!;
+    const countPendientes = root.querySelector<HTMLElement>("[data-count-pendientes]")!;
+    const countAprobadas = root.querySelector<HTMLElement>("[data-count-aprobadas]")!;
+
+    function actualizarCalendario() {
+      const ahora = new Date();
+      const inicioStr = root.dataset.fechaInicio ?? "2026-12-13";
+      const semanasTot = Math.max(1, Number(root.dataset.semanasTotales ?? 29));
+      const minutosRepo = Number(root.dataset.minutosRepo ?? 0);
+
+      const inicio = new Date(`${inicioStr}T00:00:00`);
+      const diffDias = Math.max(0, Math.floor((ahora.getTime() - inicio.getTime()) / 86400000));
+      const semanaActual = Math.min(semanasTot, Math.floor(diffDias / 7) + 1);
+      const pctSem = Math.min(100, Math.round((semanaActual / semanasTot) * 100));
+
+      kpiSemana.textContent = `Semana ${semanaActual} / ${semanasTot}`;
+      kpiSemanaPct.textContent = `${pctSem}%`;
+      barSemana.style.width = `${Math.max(3, pctSem)}%`;
+
+      const horasTxt =
+        minutosRepo > 0
+          ? `${Math.floor(minutosRepo / 60)} h ${minutosRepo % 60} min corregidos`
+          : "0 h corregidas aún";
+      kpiTiempoSub.textContent = `${etapaPorSemana(semanaActual)} · ${horasTxt}`;
+
+      let repasos: Array<{ titulo: string; fecha: string }> = [];
+      try {
+        repasos = JSON.parse(root.dataset.repasos ?? "[]");
+      } catch {
+        repasos = [];
+      }
+      const hoyIso = ahora.toISOString().slice(0, 10);
+      if (repasos.length > 0) {
+        const vencidos = repasos.filter((r) => r.fecha <= hoyIso);
+        kpiRepasoBadge.textContent = `${repasos.length} repaso${repasos.length > 1 ? "s" : ""}`;
+        kpiRepasoBadge.classList.toggle("alerta", vencidos.length > 0);
+        const masProximo = repasos.map((r) => r.fecha).sort()[0];
+        kpiRepasoSub.textContent =
+          vencidos.length > 0
+            ? `¡Toca repasar! (${vencidos.length} para hoy o vencido)`
+            : `Próximo repaso agendado: ${masProximo}`;
+      } else {
+        kpiRepasoBadge.textContent = "Al día";
+        kpiRepasoBadge.classList.remove("alerta");
+        kpiRepasoSub.textContent = proximoSabadoTexto(ahora);
       }
     }
-    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const hoy = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `progreso-roadmap-${hoy}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    if (msg) msg.textContent = "Respaldo descargado.";
-  });
 
-  inputImportar?.addEventListener("change", async () => {
-    const archivo = inputImportar.files?.[0];
-    if (!archivo) return;
-    try {
-      const texto = await archivo.text();
-      const datos = JSON.parse(texto) as Record<string, unknown>;
-      if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
-        throw new Error("Formato inválido");
+    function pintarTodo() {
+      const filas = Array.from(root.querySelectorAll<HTMLTableRowElement>("tr[data-clase]"));
+      let totalClases = filas.length;
+      let aprobadasCount = 0;
+      let enCursoCount = 0;
+      let listasSinAprobarCount = 0;
+      let pendientesCount = 0;
+
+      let checksHechosGlobal = 0;
+      let checksTotalesGlobal = 0;
+
+      let primeraEnCurso: { titulo: string; href: string; hechos: number; total: number } | null =
+        null;
+      let primeraLista: { titulo: string; href: string } | null = null;
+      let primeraSinEmpezar: { titulo: string; href: string } | null = null;
+
+      const mapaFases = new Map<
+        string,
+        { clases: number; aprobadas: number; hechos: number; total: number }
+      >();
+
+      filas.forEach((fila) => {
+        const id = fila.dataset.clase!;
+        const titulo = fila.dataset.titulo ?? id;
+        const href = fila.dataset.href ?? "#";
+        const fase = fila.dataset.fase ?? "General";
+        const aprobadaRepo = fila.dataset.aprobadaRepo === "1";
+
+        const guardado = Number(localStorage.getItem(`${PREFIX}total:${id}`) ?? 0);
+        const esperado = Number(fila.dataset.totalEsperado ?? 0);
+        const total = guardado > 0 ? guardado : esperado;
+
+        let hechos = 0;
+        for (let i = 0; i < total; i++) {
+          if (localStorage.getItem(`${PREFIX}check:${id}:${i}`) === "1") hechos++;
+        }
+
+        const checkAprobada = fila.querySelector<HTMLInputElement>("[data-aprobada]")!;
+        const keyAprobada = `${PREFIX}aprobada:${id}`;
+        const valorLocal = localStorage.getItem(keyAprobada);
+        const estaAprobada = valorLocal === "1" || (valorLocal === null && aprobadaRepo);
+        checkAprobada.checked = estaAprobada;
+
+        if (checkAprobada.dataset.listo !== "1") {
+          checkAprobada.dataset.listo = "1";
+          checkAprobada.addEventListener("change", () => {
+            localStorage.setItem(keyAprobada, checkAprobada.checked ? "1" : "0");
+            pintarTodo();
+          });
+        }
+
+        // Si está aprobada pero no se marcaron checks en este dispositivo, cuenta como completada en su barra
+        const hechosEfectivos = estaAprobada ? total : hechos;
+        checksHechosGlobal += hechosEfectivos;
+        checksTotalesGlobal += total;
+
+        const pctFila = total > 0 ? Math.round((hechosEfectivos / total) * 100) : 0;
+        const estadoEl = fila.querySelector<HTMLElement>("[data-estado]")!;
+        const fraccionEl = fila.querySelector<HTMLElement>("[data-fraccion]")!;
+        const barFila = fila.querySelector<HTMLElement>("[data-fila-bar]")!;
+
+        fraccionEl.textContent = `${hechosEfectivos}/${total}`;
+        barFila.style.width = `${pctFila}%`;
+        barFila.classList.toggle("rd-bar-ok", estaAprobada || (total > 0 && hechos === total));
+
+        let categoriaFiltro: "aprobadas" | "en-curso" | "pendientes" = "pendientes";
+
+        if (estaAprobada) {
+          aprobadasCount++;
+          categoriaFiltro = "aprobadas";
+          estadoEl.textContent = "Aprobada";
+          estadoEl.dataset.tono = "ok";
+        } else if (total > 0 && hechos === total) {
+          listasSinAprobarCount++;
+          enCursoCount++;
+          categoriaFiltro = "en-curso";
+          estadoEl.textContent = "Lista para entregar";
+          estadoEl.dataset.tono = "lista";
+          if (!primeraLista) primeraLista = { titulo, href };
+        } else if (hechos > 0) {
+          enCursoCount++;
+          categoriaFiltro = "en-curso";
+          estadoEl.textContent = `En curso (${pctFila}%)`;
+          estadoEl.dataset.tono = "curso";
+          if (!primeraEnCurso) primeraEnCurso = { titulo, href, hechos, total };
+        } else {
+          pendientesCount++;
+          categoriaFiltro = "pendientes";
+          estadoEl.textContent = "Sin empezar";
+          estadoEl.dataset.tono = "vacio";
+          if (!primeraSinEmpezar) primeraSinEmpezar = { titulo, href };
+        }
+
+        // Aplicar filtro activo
+        const visible =
+          filtroActual === "todas" ||
+          (filtroActual === "aprobadas" && categoriaFiltro === "aprobadas") ||
+          (filtroActual === "en-curso" && categoriaFiltro === "en-curso") ||
+          (filtroActual === "pendientes" && !estaAprobada);
+        fila.hidden = !visible;
+
+        const acumFase = mapaFases.get(fase) ?? { clases: 0, aprobadas: 0, hechos: 0, total: 0 };
+        acumFase.clases++;
+        if (estaAprobada) acumFase.aprobadas++;
+        acumFase.hechos += hechosEfectivos;
+        acumFase.total += total;
+        mapaFases.set(fase, acumFase);
+      });
+
+      // Actualizar KPI 1: Clases aprobadas
+      const pctAprobadas = totalClases > 0 ? Math.round((aprobadasCount / totalClases) * 100) : 0;
+      kpiAprobadas.textContent = `${aprobadasCount} / ${totalClases}`;
+      kpiAprobadasPct.textContent = `${pctAprobadas}%`;
+      barAprobadas.style.width = `${pctAprobadas}%`;
+      if (aprobadasCount === totalClases && totalClases > 0) {
+        kpiAprobadasSub.textContent = "¡Todas las clases abiertas aprobadas!";
+      } else if (listasSinAprobarCount > 0) {
+        kpiAprobadasSub.textContent = `${listasSinAprobarCount} lista(s) para entregar · ${totalClases - aprobadasCount} por aprobar`;
+      } else {
+        kpiAprobadasSub.textContent = `${enCursoCount} en curso · ${pendientesCount} sin empezar`;
       }
-      let importados = 0;
-      for (const [k, v] of Object.entries(datos)) {
-        if (k.startsWith(PREFIX) && typeof v === "string") {
-          localStorage.setItem(k, v);
-          importados++;
+
+      // Actualizar KPI 2: Checklists
+      const pctChecks =
+        checksTotalesGlobal > 0 ? Math.round((checksHechosGlobal / checksTotalesGlobal) * 100) : 0;
+      kpiChecks.textContent = `${checksHechosGlobal} / ${checksTotalesGlobal}`;
+      kpiChecksPct.textContent = `${pctChecks}%`;
+      barChecks.style.width = `${pctChecks}%`;
+      kpiChecksSub.textContent =
+        checksHechosGlobal === 0
+          ? "Marca tu avance dentro de cada clase"
+          : `${checksTotalesGlobal - checksHechosGlobal} pasos restantes en clases abiertas`;
+
+      // Actualizar contadores de filtros
+      countTodas.textContent = String(totalClases);
+      countCurso.textContent = String(enCursoCount);
+      countPendientes.textContent = String(totalClases - aprobadasCount);
+      countAprobadas.textContent = String(aprobadasCount);
+
+      // Siguiente acción recomendada
+      nextText.textContent = "";
+      if (primeraLista) {
+        const item = primeraLista as { titulo: string; href: string };
+        nextText.append("Terminaste los pasos de ");
+        const a = document.createElement("a");
+        a.href = item.href;
+        a.textContent = item.titulo;
+        nextText.append(a, ": envía tu entrega y tiempos para corrección.");
+      } else if (primeraEnCurso) {
+        const item = primeraEnCurso as {
+          titulo: string;
+          href: string;
+          hechos: number;
+          total: number;
+        };
+        nextText.append("Continúa con ");
+        const a = document.createElement("a");
+        a.href = item.href;
+        a.textContent = item.titulo;
+        nextText.append(a, ` (${item.hechos}/${item.total} pasos completados).`);
+      } else if (primeraSinEmpezar) {
+        const item = primeraSinEmpezar as { titulo: string; href: string };
+        nextText.append("Empieza por ");
+        const a = document.createElement("a");
+        a.href = item.href;
+        a.textContent = item.titulo;
+        nextText.append(a, " con cronómetro y sin IA.");
+      } else {
+        nextText.textContent =
+          "¡Todo lo abierto está aprobado! Pide la siguiente clase del roadmap.";
+      }
+
+      // Barras por fase / pista
+      fasesList.innerHTML = "";
+      mapaFases.forEach((datos, nombreFase) => {
+        const pct = datos.total > 0 ? Math.round((datos.hechos / datos.total) * 100) : 0;
+        const item = document.createElement("div");
+        item.className = "rd-fase-row";
+
+        const top = document.createElement("div");
+        top.className = "rd-fase-top";
+
+        const nombre = document.createElement("span");
+        nombre.className = "rd-fase-name";
+        nombre.textContent = nombreFase;
+
+        const meta = document.createElement("span");
+        meta.className = "rd-fase-meta";
+        meta.textContent = `${datos.aprobadas}/${datos.clases} aprobadas · ${datos.hechos}/${datos.total} pasos (${pct}%)`;
+
+        top.append(nombre, meta);
+
+        const bar = document.createElement("div");
+        bar.className = "rd-bar rd-bar-sm";
+        const fill = document.createElement("div");
+        fill.className = pct === 100 ? "rd-bar-fill rd-bar-ok" : "rd-bar-fill";
+        fill.style.width = `${pct}%`;
+        bar.append(fill);
+
+        item.append(top, bar);
+        fasesList.append(item);
+      });
+    }
+
+    // Conectar filtros
+    root.querySelectorAll<HTMLButtonElement>("[data-filtro]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        filtroActual = btn.dataset.filtro ?? "todas";
+        root.querySelectorAll<HTMLButtonElement>("[data-filtro]").forEach((b) => {
+          b.classList.toggle("activo", b === btn);
+        });
+        pintarTodo();
+      });
+    });
+
+    // Exportar / Importar JSON
+    const btnExportar = root.querySelector<HTMLButtonElement>("[data-exportar]");
+    const inputImportar = root.querySelector<HTMLInputElement>("[data-importar]");
+    const msg = root.querySelector<HTMLSpanElement>("[data-respaldo-msg]");
+
+    btnExportar?.addEventListener("click", () => {
+      const datos: Record<string, string> = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(PREFIX)) {
+          datos[k] = localStorage.getItem(k) ?? "";
         }
       }
-      pintarTabla();
-      if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
-    } catch {
-      if (msg) msg.textContent = "No se pudo leer el archivo JSON.";
-    } finally {
-      inputImportar.value = "";
-    }
+      const blob = new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const hoy = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `progreso-roadmap-${hoy}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      if (msg) msg.textContent = "Respaldo descargado.";
+    });
+
+    inputImportar?.addEventListener("change", async () => {
+      const archivo = inputImportar.files?.[0];
+      if (!archivo) return;
+      try {
+        const texto = await archivo.text();
+        const datos = JSON.parse(texto) as Record<string, unknown>;
+        if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+          throw new Error("Formato inválido");
+        }
+        let importados = 0;
+        for (const [k, v] of Object.entries(datos)) {
+          if (k.startsWith(PREFIX) && typeof v === "string") {
+            localStorage.setItem(k, v);
+            importados++;
+          }
+        }
+        pintarTodo();
+        if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
+      } catch {
+        if (msg) msg.textContent = "No se pudo leer el archivo JSON.";
+      } finally {
+        inputImportar.value = "";
+      }
+    });
+
+    actualizarCalendario();
+    pintarTodo();
   });
 </script>
 
 <style>
+  .rd-dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  /* Tarjetas KPI */
+  .rd-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr));
+    gap: 0.75rem;
+  }
+  .rd-kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.6rem;
+    background: var(--sl-color-bg-nav);
+  }
+  .rd-kpi-label {
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+    font-weight: 600;
+  }
+  .rd-kpi-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .rd-kpi-val {
+    font-size: var(--sl-text-xl);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-color-white);
+  }
+  .rd-kpi-badge {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+  .rd-kpi-badge.alerta {
+    background: var(--sl-color-orange-low);
+    color: var(--sl-color-orange-high);
+  }
+  .rd-kpi-sub {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-2);
+    line-height: 1.35;
+  }
+
+  /* Barras de progreso */
+  .rd-bar {
+    width: 100%;
+    height: 0.45rem;
+    background: var(--sl-color-gray-6);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .rd-bar-sm {
+    height: 0.35rem;
+  }
+  .rd-bar-fill {
+    height: 100%;
+    background: var(--sl-color-accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .rd-bar-ok {
+    background: var(--sl-color-green);
+  }
+  .rd-bar-info {
+    background: var(--sl-color-accent-high);
+  }
+
+  /* Caja de siguiente acción */
+  .rd-next-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.95rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--sl-color-accent);
+    background: var(--sl-color-accent-low);
+    font-size: var(--sl-text-sm);
+  }
+  .rd-next-tag {
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.3rem;
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-next-text :global(a) {
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration: underline;
+  }
+
+  /* Avance por fase */
+  .rd-fases-box {
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.6rem;
+    background: var(--sl-color-bg-nav);
+  }
+  .rd-fases-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
+  .rd-fases-title {
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  .rd-fases-hint {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-fases-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+  .rd-fases-list :global(.rd-fase-row) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .rd-fases-list :global(.rd-fase-top) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: var(--sl-text-xs);
+  }
+  .rd-fases-list :global(.rd-fase-name) {
+    font-weight: 600;
+    color: var(--sl-color-text);
+  }
+  .rd-fases-list :global(.rd-fase-meta) {
+    color: var(--sl-color-gray-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Filtros */
+  .rd-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .rd-filtro {
+    cursor: pointer;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-gray-5);
+    background: transparent;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-filtro.activo {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+
+  /* Tabla */
+  .rd-tabla-wrap {
+    overflow-x: auto;
+  }
   .rd-progreso {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 1rem;
   }
   .rd-progreso th,
   .rd-progreso td {
     border-bottom: 1px solid var(--sl-color-gray-5);
-    padding: 0.5rem;
+    padding: 0.6rem 0.5rem;
     text-align: left;
+    vertical-align: middle;
   }
-  .rd-progreso input {
+  .rd-progreso th {
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-clase-link {
+    display: block;
+    font-weight: 600;
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+  }
+  .rd-clase-link:hover {
+    text-decoration: underline;
+  }
+  .rd-clase-fase {
+    display: block;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+    margin-top: 0.1rem;
+  }
+  .rd-celda-avance {
+    min-width: 10rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .rd-celda-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--sl-text-xs);
+  }
+  .rd-estado-pill {
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-estado-pill[data-tono="ok"] {
+    color: var(--sl-color-green-high);
+  }
+  .rd-estado-pill[data-tono="lista"],
+  .rd-estado-pill[data-tono="curso"] {
+    color: var(--sl-color-accent-high);
+  }
+  .rd-estado-num {
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-celda-meta {
+    font-size: var(--sl-text-xs);
+    white-space: nowrap;
+  }
+  .rd-nota-chip {
+    display: inline-block;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.3rem;
+    background: var(--sl-color-green-low);
+    color: var(--sl-color-green-high);
+    margin-right: 0.3rem;
+  }
+  .rd-repaso-chip {
+    display: inline-block;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.3rem;
+    background: var(--sl-color-orange-low);
+    color: var(--sl-color-orange-high);
+  }
+  .rd-meta-vacio {
+    color: var(--sl-color-gray-4);
+  }
+  .rd-celda-check {
+    text-align: center;
+  }
+  .rd-progreso input[type="checkbox"] {
     width: 1.2rem;
     height: 1.2rem;
     accent-color: var(--sl-color-accent);
+    cursor: pointer;
   }
+
+  /* Respaldo JSON */
   .rd-respaldo {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.6rem;
-    margin-top: 0.9rem;
+    margin-top: 0.25rem;
   }
   .rd-respaldo-btn {
     cursor: pointer;
