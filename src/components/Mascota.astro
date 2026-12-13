@@ -52,8 +52,8 @@
     <svg
       class="rd-clawd-svg"
       viewBox="0 0 22 12"
-      width="77"
-      height="42"
+      width="154"
+      height="84"
       shape-rendering="crispEdges"
       aria-hidden="true"
     >
@@ -382,17 +382,17 @@
     pointer-events: auto;
   }
 
-  /* Globo de diálogo */
+  /* Globo de diálogo proporcional al tamaño 2x */
   .rd-mascota-globo {
-    max-width: 16.5rem;
-    padding: 0.7rem 0.85rem;
-    border-radius: 0.85rem 0.85rem 0.2rem 0.85rem;
+    max-width: 19rem;
+    padding: 0.85rem 1rem;
+    border-radius: 1rem 1rem 0.25rem 1rem;
     border: 1px solid var(--rd-border-strong);
     background: var(--rd-surface);
     color: var(--sl-color-gray-1);
     box-shadow: var(--rd-shadow-md);
-    font-size: var(--sl-text-xs);
-    line-height: 1.45;
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
     animation: clawd-pop 180ms ease-out;
   }
   .rd-mascota-globo[hidden] {
@@ -444,44 +444,42 @@
     color: var(--sl-color-white);
   }
 
-  /* Botón de Clawd (>= 52px táctil) */
+  /* Botón de Clawd 2x estilo sticker troquelado */
   .rd-mascota-boton {
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 3.5rem;
-    min-height: 3.25rem;
-    padding: 0.35rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid var(--rd-border);
-    background: var(--rd-surface);
-    box-shadow: var(--rd-shadow-md);
+    padding: 0.35rem;
+    border-radius: 1rem;
+    border: none;
+    background: transparent;
     transition:
       transform 180ms ease,
-      border-color 180ms ease,
       opacity 180ms ease;
   }
   .rd-mascota-boton:hover {
-    border-color: var(--rd-border-strong);
-    transform: translateY(-2px);
+    transform: translateY(-4px) scale(1.04);
   }
   .rd-clawd-svg {
     display: block;
+    width: 154px;
+    height: 84px;
     overflow: visible;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+    filter: drop-shadow(2px 0 0 #ffffff) drop-shadow(-2px 0 0 #ffffff) drop-shadow(0 2px 0 #ffffff)
+      drop-shadow(0 -2px 0 #ffffff) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.32));
     animation: clawd-bob 3.2s ease-in-out infinite;
   }
 
-  /* Modo dormido: discreto en esquina para celular */
+  /* Modo dormido: discreto en esquina */
   .rd-mascota.dormida .rd-mascota-boton {
-    opacity: 0.68;
-    transform: scale(0.86);
+    opacity: 0.72;
+    transform: scale(0.58);
     transform-origin: bottom right;
   }
   .rd-mascota.dormida .rd-mascota-boton:hover {
     opacity: 1;
-    transform: scale(0.92);
+    transform: scale(0.65);
   }
   .rd-mascota.dormida .rd-clawd-svg {
     animation: none;
@@ -647,8 +645,12 @@
       right: 0.75rem;
       bottom: 0.75rem;
     }
+    .rd-clawd-svg {
+      width: 128px;
+      height: 70px;
+    }
     .rd-mascota-globo {
-      max-width: 14.5rem;
+      max-width: 16rem;
     }
   }
 </style>
