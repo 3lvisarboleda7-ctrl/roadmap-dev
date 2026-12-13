@@ -503,6 +503,11 @@
     if (widget.dataset.iniciado === "1") return;
     widget.dataset.iniciado = "1";
 
+    // Mover a document.body para escapar de `isolation: isolate` en `.main-pane` de Starlight
+    if (widget.parentElement !== document.body) {
+      document.body.appendChild(widget);
+    }
+
     const globo = widget.querySelector<HTMLDivElement>("[data-globo]")!;
     const panelBadge = widget.querySelector<HTMLSpanElement>("[data-panel-badge]")!;
     const texto = widget.querySelector<HTMLParagraphElement>("[data-texto]")!;
@@ -564,7 +569,8 @@
       hudRacha.textContent = String(racha.actual);
       hudRachaBox.classList.toggle("encendida", racha.activoHoy);
       hudXp.textContent = `${nivel.xpTotal} XP`;
-      panelBadge.textContent = `Coach Clawd · Niv. ${nivel.nivel} (${nivel.titulo})`;
+      panelBadge.textContent = `Coach Clawd · Niv. ${nivel.nivel}`;
+      panelBadge.title = nivel.titulo;
 
       const silenciado = estaSilenciado();
       iconVolOn.toggleAttribute("hidden", silenciado);
@@ -751,13 +757,14 @@
       }, 1100);
     });
 
-    function hablarTemporal(mensaje: string, prop: PropType, duracionMs = 5500) {
+    function hablarTemporal(mensaje: string, prop: PropType, duracionMs = 4200) {
       if (dormida) return;
       window.clearTimeout(ocultarTimer);
       limpiarRetoTimer();
       modoPanel = "consejo";
       zonaPistas.hidden = true;
       zonaReto.hidden = true;
+      widget.classList.add("modo-toast");
       tabBtns.forEach((b) => b.classList.toggle("activo", b.dataset.modoBtn === "consejo"));
 
       widget.dataset.propFijada = "1";
@@ -767,6 +774,7 @@
       if (duracionMs > 0) {
         ocultarTimer = window.setTimeout(() => {
           globo.hidden = true;
+          widget.classList.remove("modo-toast");
         }, duracionMs);
       }
     }
@@ -811,7 +819,9 @@
       }
       sonarEfecto("pop");
       saltar();
-      if (globo.hidden) {
+      if (globo.hidden || widget.classList.contains("modo-toast")) {
+        window.clearTimeout(ocultarTimer);
+        widget.classList.remove("modo-toast");
         globo.hidden = false;
         activarTab(islaPistas && islaPistas.ejercicios.length > 0 ? "pistas" : "consejo");
       } else {
@@ -967,7 +977,7 @@
     position: fixed;
     right: 1rem;
     bottom: 0.9rem;
-    z-index: 45;
+    z-index: 950;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -981,18 +991,30 @@
     pointer-events: auto;
   }
 
-  /* Panel interactivo estilo Duolingo */
+  /* Panel interactivo estilo Duolingo (fondo 100% opaco sobre cualquier sidebar) */
   .rd-mascota-panel {
-    width: min(21.5rem, calc(100vw - 1.5rem));
-    padding: 0.9rem 1rem;
+    width: min(20.5rem, calc(100vw - 1.5rem));
+    padding: 0.85rem 0.95rem;
     border-radius: 1.1rem 1.1rem 0.3rem 1.1rem;
     border: 2px solid var(--rd-border-strong);
-    background: var(--rd-surface);
+    background-color: var(--rd-surface);
     color: var(--sl-color-gray-1);
-    box-shadow: var(--rd-shadow-md);
+    box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.35);
     font-size: var(--sl-text-sm);
     line-height: 1.48;
     animation: clawd-pop 180ms ease-out;
+  }
+  /* En reacciones automáticas mientras lees, burbuja compacta que no invade la columna central */
+  .rd-mascota.modo-toast .rd-mascota-panel {
+    width: min(14.5rem, calc(100vw - 1.5rem));
+    padding: 0.65rem 0.8rem;
+    font-size: var(--sl-text-xs);
+  }
+  .rd-mascota.modo-toast .rd-panel-tabs {
+    display: none;
+  }
+  .rd-mascota.modo-toast .rd-mascota-texto {
+    margin-bottom: 0;
   }
   .rd-mascota-panel[hidden] {
     display: none;
@@ -1008,8 +1030,9 @@
     border-bottom: 1px solid var(--sl-color-hairline);
   }
   .rd-panel-badge {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
+    white-space: nowrap;
     text-transform: uppercase;
     letter-spacing: 0.03em;
     color: var(--sl-color-accent-high);

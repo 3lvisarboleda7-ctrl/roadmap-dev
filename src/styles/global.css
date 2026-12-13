@@ -96,6 +96,10 @@
 }
 
 /* Base y accesibilidad global */
+[hidden] {
+  display: none !important;
+}
+
 html {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
@@ -246,6 +250,7 @@ header.header {
   }
   .right-sidebar {
     width: 13.5rem !important;
+    padding-bottom: 10rem !important;
   }
   [data-has-sidebar][data-has-toc] .main-pane {
     --sl-content-margin-inline: auto !important;

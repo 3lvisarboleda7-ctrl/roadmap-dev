@@ -54,39 +54,47 @@ const { titulo = "Ver respuesta comprobada con Node" } = Astro.props;
 </details>
 
 <style>
-  .rd-respuesta {
+  /* Anular padding-inline-start, borde izquierdo y summary::before que inyecta Starlight en .sl-markdown-content */
+  :global(.sl-markdown-content) details.rd-respuesta {
     margin: 1rem 0;
-    border: 1px solid var(--rd-border);
+    padding: 0 !important;
+    border: 1px solid var(--rd-border) !important;
     border-radius: var(--rd-radius-md);
     background: var(--rd-surface);
     box-shadow: var(--rd-shadow-sm);
     overflow: hidden;
     transition: border-color 180ms ease;
   }
-  .rd-respuesta:hover {
-    border-color: var(--rd-border-strong);
+  :global(.sl-markdown-content) details.rd-respuesta:hover {
+    border-color: var(--rd-border-strong) !important;
   }
-  .rd-respuesta[open] {
-    border-color: var(--sl-color-accent);
+  :global(.sl-markdown-content) details.rd-respuesta[open] {
+    border-color: var(--sl-color-accent) !important;
   }
-  .rd-respuesta-summary {
+  :global(.sl-markdown-content) details.rd-respuesta > summary.rd-respuesta-summary {
     list-style: none;
-    display: flex;
+    display: flex !important;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
     min-height: 3rem;
-    padding: 0.65rem 1rem;
+    margin: 0 !important;
+    padding: 0.65rem 1rem !important;
     cursor: pointer;
     user-select: none;
     background: var(--rd-surface-elevated);
     transition: background-color 180ms ease;
   }
-  .rd-respuesta-summary::-webkit-details-marker {
-    display: none;
+  :global(.sl-markdown-content) details.rd-respuesta > summary.rd-respuesta-summary::before,
+  :global(.sl-markdown-content) details.rd-respuesta > summary.rd-respuesta-summary::marker,
+  :global(.sl-markdown-content)
+    details.rd-respuesta
+    > summary.rd-respuesta-summary::-webkit-details-marker {
+    display: none !important;
+    content: none !important;
   }
-  .rd-respuesta-summary:hover {
+  :global(.sl-markdown-content) details.rd-respuesta > summary.rd-respuesta-summary:hover {
     background: var(--rd-surface-hover);
   }
   .rd-respuesta-izq {
@@ -107,7 +115,7 @@ const { titulo = "Ver respuesta comprobada con Node" } = Astro.props;
   }
   .rd-respuesta-aviso {
     font-size: var(--sl-text-xs);
-    font-weight: 500;
+    font-weight: 600;
     padding: 0.15rem 0.55rem;
     border-radius: 999px;
     background: var(--rd-amber-bg);
@@ -122,7 +130,13 @@ const { titulo = "Ver respuesta comprobada con Node" } = Astro.props;
     transform: rotate(180deg);
   }
   .rd-respuesta-cuerpo {
-    padding: 0.85rem 1rem;
+    padding: 0.9rem 1.05rem;
     border-top: 1px solid var(--sl-color-hairline);
+  }
+  .rd-respuesta-cuerpo > :global(:first-child) {
+    margin-top: 0;
+  }
+  .rd-respuesta-cuerpo > :global(:last-child) {
+    margin-bottom: 0;
   }
 </style>
