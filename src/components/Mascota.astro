@@ -117,15 +117,41 @@
 
     <!-- Zona dinámica para Reto Oral de 30s -->
     <div class="rd-zona-reto" data-zona-reto hidden>
-      <div class="rd-reto-timer-bar" aria-hidden="true">
-        <div class="rd-reto-timer-fill" data-reto-fill style="transform: scaleX(1)"></div>
-      </div>
-      <div class="rd-reto-acciones">
+      <div class="rd-reto-meta">
+        <span class="rd-reto-estado" data-reto-estado>
+          Cronómetro oral
+        </span>
         <span class="rd-reto-seg" data-reto-seg>
           30s
         </span>
+      </div>
+      <div class="rd-reto-timer-bar" aria-hidden="true">
+        <div class="rd-reto-timer-fill" data-reto-fill style="transform: scaleX(1)"></div>
+      </div>
+
+      <!-- Caja de guía cuando elige "No me salió" -->
+      <div class="rd-reto-refuerzo" data-reto-refuerzo hidden>
+        <span class="rd-pista-tag">Qué reforzar (0 XP · guardado para repaso)</span>
+        <p data-reto-refuerzo-txt></p>
+      </div>
+
+      <!-- Botones durante el reto -->
+      <div class="rd-reto-botones" data-reto-botones-activos>
         <button type="button" class="rd-duo-btn rd-duo-btn-green" data-btn-reto-ok>
-          ¡Lo expliqué en voz alta! (+5 XP)
+          ¡Lo expliqué! (+5 XP)
+        </button>
+        <button type="button" class="rd-duo-btn rd-duo-btn-ghost" data-btn-reto-fail>
+          No me salió
+        </button>
+      </div>
+
+      <!-- Botones después de responder o fallar -->
+      <div class="rd-reto-botones" data-reto-botones-post hidden>
+        <button type="button" class="rd-duo-btn rd-duo-btn-amber" data-btn-reto-retry hidden>
+          Reintentar (30s)
+        </button>
+        <button type="button" class="rd-duo-btn rd-duo-btn-green" data-btn-reto-next>
+          Otro reto →
         </button>
       </div>
     </div>
@@ -408,9 +434,60 @@
     ejercicios: EjercicioPistas[];
   }
 
+  interface RetoOral {
+    id: string;
+    pregunta: string;
+    refuerzo: string;
+  }
+
   const STORAGE_SLEEP = `${PREFIX}mascota-dormida`;
+  const STORAGE_RETOS_PEND = `${PREFIX}retos-pendientes`;
   const PROPS_CICLO = ["wand", "fire", "coffee", "bubble"] as const;
   type PropType = (typeof PROPS_CICLO)[number] | "celebrate" | "sleep";
+
+  /** Renderiza texto convirtiendo fragmentos entre `backticks` en etiquetas <code> seguras. */
+  function pintarTextoConCodigo(destino: HTMLElement, contenido: string) {
+    destino.textContent = "";
+    const partes = contenido.split(/(`[^`]+`)/g);
+    for (const parte of partes) {
+      if (parte.startsWith("`") && parte.endsWith("`") && parte.length > 2) {
+        const code = document.createElement("code");
+        code.className = "rd-globo-code";
+        code.textContent = parte.slice(1, -1);
+        destino.appendChild(code);
+      } else if (parte) {
+        destino.appendChild(document.createTextNode(parte));
+      }
+    }
+  }
+
+  function leerRetosPendientes(): string[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_RETOS_PEND);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function guardarRetoPendiente(id: string) {
+    const lista = leerRetosPendientes();
+    if (!lista.includes(id)) {
+      lista.push(id);
+      localStorage.setItem(STORAGE_RETOS_PEND, JSON.stringify(lista));
+    }
+  }
+
+  function quitarRetoPendiente(id: string): boolean {
+    const lista = leerRetosPendientes();
+    if (!lista.includes(id)) return false;
+    const nueva = lista.filter((x) => x !== id);
+    if (nueva.length > 0) localStorage.setItem(STORAGE_RETOS_PEND, JSON.stringify(nueva));
+    else localStorage.removeItem(STORAGE_RETOS_PEND);
+    return true;
+  }
 
   function leerPistasPagina(): IslaPistas | null {
     const el = document.querySelector<HTMLScriptElement>("script[data-clawd-pistas]");
@@ -464,38 +541,121 @@
     ];
   }
 
-  function retosOralesPorRuta(ruta: string): string[] {
+  function retosOralesPorRuta(ruta: string): RetoOral[] {
     if (ruta.includes("/clase-01")) {
       return [
-        "Explica en voz alta en 30s: ¿por qué `const arr = []; arr.push(1)` funciona sin error, pero `arr = [1]` falla?",
-        "Explica en voz alta en 30s: ¿qué diferencia exacta hay entre copiar un número primitivo y copiar un objeto?",
-        "Explica en voz alta en 30s: ¿qué es la Zona Muerta Temporal (TDZ) de `let` y `const` frente a `var`?",
-        'Explica en voz alta en 30s: ¿por qué `typeof null` devuelve `"object"` y cómo distingues un array real?',
+        {
+          id: "r-c01-const",
+          pregunta:
+            "Explica en voz alta en 30s: ¿por qué `const arr = []; arr.push(1)` funciona sin error, pero `arr = [1]` falla?",
+          refuerzo:
+            "Relee el Bloque 4 (`let, const y var`) y el Bloque 2: `const` impide cambiar a qué dirección apunta la variable, no mutar el array dentro de esa dirección.",
+        },
+        {
+          id: "r-c01-ref",
+          pregunta:
+            "Explica en voz alta en 30s: ¿qué diferencia exacta hay entre copiar un primitivo y copiar un objeto?",
+          refuerzo:
+            "Relee el Bloque 2 (`Valores y referencias`): al copiar un primitivo duplicas el valor independiente; al copiar un objeto copias la referencia al mismo lugar en memoria.",
+        },
+        {
+          id: "r-c01-tdz",
+          pregunta:
+            "Explica en voz alta en 30s: ¿qué es la Zona Muerta Temporal (TDZ) de `let` y `const` frente a `var`?",
+          refuerzo:
+            "Relee el Bloque 5 (`Hoisting`): `var` nace inicializada en `undefined`, mientras que `let` y `const` se registran pero lanzan `ReferenceError` si las lees antes de su línea.",
+        },
+        {
+          id: "r-c01-typeof",
+          pregunta:
+            'Explica en voz alta en 30s: ¿por qué `typeof null` devuelve `"object"` y cómo distingues un array real?',
+          refuerzo:
+            "Relee el Bloque 1 (`Tipos primitivos`): viene de la etiqueta binaria `0` de 1995 que no se corrigió para no romper la web; para arrays usa `Array.isArray(...)`.",
+        },
       ];
     }
     if (ruta.includes("/proyecto-01")) {
       return [
-        "Defiende en voz alta en 30s: ¿por qué usaste búsqueda vectorial + reranker en dos etapas y no solo el reranker?",
-        "Defiende en voz alta en 30s: ¿cómo demostraste con datos que Tesseract puro superaba al preprocesamiento?",
+        {
+          id: "r-p01-rerank",
+          pregunta:
+            "Defiende en voz alta en 30s: ¿por qué usaste búsqueda vectorial + reranker en dos etapas y no solo el reranker?",
+          refuerzo:
+            "Revisa la Parte B (pregunta 3): compara la rapidez O(log N) / ANN de vectores precalculados frente al costo de atención cruzada par por par del reranker.",
+        },
+        {
+          id: "r-p01-ocr",
+          pregunta:
+            "Defiende en voz alta en 30s: ¿cómo demostraste con datos que Tesseract puro superaba al preprocesamiento?",
+          refuerzo:
+            "Revisa la Parte A y pregunta 4: en entrevista menciona siempre el conjunto de documentos de prueba, la métrica comparada y el caso donde el filtro previo degradaba el texto.",
+        },
       ];
     }
     if (ruta.includes("/proyecto-02")) {
       return [
-        "Defiende en voz alta en 30s: ¿qué problema exacto resuelve el patrón Outbox entre el celular, Supabase y RabbitMQ?",
-        "Defiende en voz alta en 30s: ¿cómo garantizaste que `adaptacion_svc` en Python y `PoliticaProteccion.kt` decidan igual?",
-        "Defiende en voz alta en 30s: ¿por qué pasaste al Plan 2.2 dejando Supabase solo como puerta de entrada?",
+        {
+          id: "r-p02-outbox",
+          pregunta:
+            "Defiende en voz alta en 30s: ¿qué problema exacto resuelve el patrón Outbox entre el celular, Supabase y RabbitMQ?",
+          refuerzo:
+            "Revisa la pregunta 1 de ContextApp: desacopla la escritura móvil HTTPS/RLS de la disponibilidad de la PC local y garantiza entrega at-least-once con deduplicación.",
+        },
+        {
+          id: "r-p02-paridad",
+          pregunta:
+            "Defiende en voz alta en 30s: ¿cómo garantizaste que `adaptacion_svc` en Python y `PoliticaProteccion.kt` decidan igual?",
+          refuerzo:
+            "Revisa la pregunta 3 de ContextApp: contrato ejecutable de 42 casos compartidos en `politica_vectores.json` validados en CI en ambos lenguajes.",
+        },
+        {
+          id: "r-p02-plan22",
+          pregunta:
+            "Defiende en voz alta en 30s: ¿por qué pasaste al Plan 2.2 dejando Supabase solo como puerta de entrada?",
+          refuerzo:
+            "Revisa el resumen de ContextApp: tras medir volumen real con P05, mover el histórico a Postgres local y barrer >3 días permitió escalar a 80 participantes en capa gratuita.",
+        },
       ];
     }
     if (ruta.includes("/aws/")) {
       return [
-        "Explica en voz alta en 30s: ¿cuándo elegirías Amazon SNS frente a Amazon SES y por qué?",
-        "Explica en voz alta en 30s: ¿qué ventaja te da conectar S3 con Lambda mediante EventBridge?",
+        {
+          id: "r-aws-sns",
+          pregunta:
+            "Explica en voz alta en 30s: ¿cuándo elegirías Amazon SNS frente a Amazon SES y por qué?",
+          refuerzo:
+            "Revisa el final de Pista Cloud: SNS reparte notificaciones pub/sub a múltiples destinos o servicios; SES está especializado en correo electrónico transaccional/masivo.",
+        },
+        {
+          id: "r-aws-eb",
+          pregunta:
+            "Explica en voz alta en 30s: ¿qué ventaja te da conectar S3 con Lambda mediante EventBridge?",
+          refuerzo:
+            "Revisa los cursos 4 y 5 de Pista Cloud: desacoplas productor y consumidores, filtras reglas por evento y puedes sumar nuevos destinos sin tocar S3.",
+        },
       ];
     }
     return [
-      "Explica en voz alta en 30s: ¿cuál es la diferencia entre `==` y `===` en JavaScript y cuál usas por defecto?",
-      "Explica en voz alta en 30s: ¿qué pasos sigues cuando un entrevistador te da un problema que no sabes resolver de inmediato?",
-      "Explica en voz alta en 30s: ¿por qué un objeto `{ a: 1 } === { a: 1 }` evalúa a `false`?",
+      {
+        id: "r-gen-eq",
+        pregunta:
+          "Explica en voz alta en 30s: ¿cuál es la diferencia entre `==` y `===` en JavaScript y cuál usas por defecto?",
+        refuerzo:
+          "`==` aplica coerción implícita de tipos antes de comparar; `===` exige mismo tipo y mismo valor sin conversiones sorpresa.",
+      },
+      {
+        id: "r-gen-bloqueo",
+        pregunta:
+          "Explica en voz alta en 30s: ¿qué haces en una entrevista cuando no sabes resolver un problema de inmediato?",
+        refuerzo:
+          "Aclara entradas/salidas y casos borde en voz alta, plantea primero una solución de fuerza bruta que funcione y luego analiza cuellos de botella para optimizar.",
+      },
+      {
+        id: "r-gen-obj",
+        pregunta: "Explica en voz alta en 30s: ¿por qué `{ a: 1 } === { a: 1 }` evalúa a `false`?",
+        refuerzo:
+          "Cada literal `{ a: 1 }` crea un objeto distinto en memoria; `===` entre objetos compara si apuntan a la misma dirección, no sus propiedades.",
+      },
     ];
   }
 
@@ -535,9 +695,17 @@
     )!;
 
     const zonaReto = widget.querySelector<HTMLDivElement>("[data-zona-reto]")!;
+    const retoEstado = widget.querySelector<HTMLSpanElement>("[data-reto-estado]")!;
     const retoFill = widget.querySelector<HTMLDivElement>("[data-reto-fill]")!;
     const retoSeg = widget.querySelector<HTMLSpanElement>("[data-reto-seg]")!;
+    const retoRefuerzoBox = widget.querySelector<HTMLDivElement>("[data-reto-refuerzo]")!;
+    const retoRefuerzoTxt = widget.querySelector<HTMLParagraphElement>("[data-reto-refuerzo-txt]")!;
+    const retoBotonesActivos = widget.querySelector<HTMLDivElement>("[data-reto-botones-activos]")!;
+    const retoBotonesPost = widget.querySelector<HTMLDivElement>("[data-reto-botones-post]")!;
     const btnRetoOk = widget.querySelector<HTMLButtonElement>("[data-btn-reto-ok]")!;
+    const btnRetoFail = widget.querySelector<HTMLButtonElement>("[data-btn-reto-fail]")!;
+    const btnRetoRetry = widget.querySelector<HTMLButtonElement>("[data-btn-reto-retry]")!;
+    const btnRetoNext = widget.querySelector<HTMLButtonElement>("[data-btn-reto-next]")!;
     const pupilas = widget.querySelector<SVGGElement>("[data-pupilas]");
 
     const tabBtns = Array.from(widget.querySelectorAll<HTMLButtonElement>("[data-modo-btn]"));
@@ -546,6 +714,7 @@
     let modoPanel: "consejo" | "pistas" | "reto" = "consejo";
     let indiceConsejo = 0;
     let indiceReto = 0;
+    let retoActual: RetoOral | null = null;
     let indiceProp = 0;
     let ocultarTimer: number | undefined;
     let retoInterval: number | undefined;
@@ -709,16 +878,37 @@
       renderizarPistas();
     });
 
-    function iniciarRetoOral() {
+    function iniciarRetoOral(reintentarActual = false) {
       widget.dataset.propFijada = "1";
       ponerProp("fire");
       sonarEfecto("reto");
-      const preguntas = retosOralesPorRuta(window.location.pathname);
-      texto.textContent = preguntas[indiceReto % preguntas.length];
-      indiceReto++;
 
-      btnRetoOk.disabled = false;
-      btnRetoOk.textContent = "¡Lo expliqué en voz alta! (+5 XP)";
+      const preguntas = retosOralesPorRuta(window.location.pathname);
+      const pendientes = leerRetosPendientes();
+
+      if (!reintentarActual || !retoActual) {
+        // Priorizar de vez en cuando algún reto de esta página que haya quedado pendiente de refuerzo
+        const pendienteEnPagina = preguntas.find(
+          (p) => pendientes.includes(p.id) && p.id !== retoActual?.id,
+        );
+        if (pendienteEnPagina && indiceReto % 2 === 1) {
+          retoActual = pendienteEnPagina;
+        } else {
+          retoActual = preguntas[indiceReto % preguntas.length];
+        }
+        indiceReto++;
+      }
+
+      const esPendiente = pendientes.includes(retoActual.id);
+      retoEstado.textContent = esPendiente ? "Repaso pendiente" : "Cronómetro oral";
+      retoEstado.classList.toggle("es-pendiente", esPendiente);
+      pintarTextoConCodigo(texto, retoActual.pregunta);
+
+      retoRefuerzoBox.hidden = true;
+      retoBotonesActivos.hidden = false;
+      retoBotonesPost.hidden = true;
+      btnRetoOk.textContent = "¡Lo expliqué! (+5 XP)";
+
       const inicio = Date.now();
       const durMs = 30000;
       retoFill.style.transform = "scaleX(1)";
@@ -731,30 +921,62 @@
         retoSeg.textContent = `${Math.ceil(restMs / 1000)}s`;
         if (restMs <= 0) {
           limpiarRetoTimer();
-          retoSeg.textContent = "¡Tiempo!";
+          sonarEfecto("repasar");
+          retoSeg.textContent = "0s · ¡Tiempo!";
+          retoEstado.textContent = "Tiempo agotado · Sé honesto";
+          btnRetoOk.textContent = "Sí llegué a explicarlo (+5 XP)";
         }
       }, 200);
     }
 
     btnRetoOk.addEventListener("click", () => {
       limpiarRetoTimer();
-      btnRetoOk.disabled = true;
-      btnRetoOk.textContent = "¡+5 XP ganados! Otro reto →";
+      const eraPendiente = retoActual ? quitarRetoPendiente(retoActual.id) : false;
       registrarBonoEntrenamiento(5);
       sonarEfecto("celebrar");
       mostrarFlotanteXP(btnRetoOk, "+5 XP");
       ponerProp("celebrate");
       saltar();
+
+      retoRefuerzoBox.hidden = true;
+      retoBotonesActivos.hidden = true;
+      retoBotonesPost.hidden = false;
+      btnRetoRetry.hidden = true;
+      retoEstado.textContent = "¡Reto superado!";
+      retoEstado.classList.remove("es-pendiente");
+
+      texto.textContent = eraPendiente
+        ? "¡Hueco cerrado! Sacaste de pendientes este concepto y sumaste +5 XP."
+        : "¡Eso es entrenar como en entrevista real! Explicar en voz alta fija el razonamiento.";
+    });
+
+    btnRetoFail.addEventListener("click", () => {
+      limpiarRetoTimer();
+      sonarEfecto("repasar");
+      ponerProp("bubble");
+      saltar();
+
+      if (retoActual) {
+        guardarRetoPendiente(retoActual.id);
+        pintarTextoConCodigo(retoRefuerzoTxt, retoActual.refuerzo);
+      }
+
       texto.textContent =
-        "¡Eso es entrenar como en entrevista real! Explicar en voz alta fija el razonamiento.";
-      window.setTimeout(() => {
-        btnRetoOk.disabled = false;
-        btnRetoOk.textContent = "Lanzar otro reto de 30s";
-        btnRetoOk.onclick = () => {
-          btnRetoOk.onclick = null;
-          iniciarRetoOral();
-        };
-      }, 1100);
+        "«No lo sé» es una respuesta válida: encontraste exactamente qué reforzar hoy.";
+      retoEstado.textContent = "Guardado para repaso · 0 XP";
+      retoEstado.classList.add("es-pendiente");
+      retoRefuerzoBox.hidden = false;
+      retoBotonesActivos.hidden = true;
+      retoBotonesPost.hidden = false;
+      btnRetoRetry.hidden = false;
+    });
+
+    btnRetoRetry.addEventListener("click", () => {
+      iniciarRetoOral(true);
+    });
+
+    btnRetoNext.addEventListener("click", () => {
+      iniciarRetoOral(false);
     });
 
     function hablarTemporal(mensaje: string, prop: PropType, duracionMs = 4200) {
@@ -1076,6 +1298,15 @@
     color: var(--sl-color-white);
     font-weight: 500;
   }
+  .rd-mascota-panel :global(.rd-globo-code) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.84em;
+    padding: 0.1em 0.36em;
+    border-radius: 0.3rem;
+    background: var(--rd-surface-elevated);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-accent-high);
+  }
 
   /* Zona de Pistas Graduadas */
   .rd-zona-pistas {
@@ -1174,13 +1405,35 @@
     color: #052e16;
     box-shadow: 0 3px 0 #15803d;
   }
+  .rd-duo-btn-ghost {
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+    border: 1px solid var(--rd-border);
+    box-shadow: 0 3px 0 var(--sl-color-gray-5);
+  }
 
   /* Zona Reto Oral 30s */
   .rd-zona-reto {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.5rem;
     margin-bottom: 0.7rem;
+  }
+  .rd-reto-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .rd-reto-estado {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-reto-estado.es-pendiente {
+    color: var(--rd-amber-text);
   }
   .rd-reto-timer-bar {
     width: 100%;
@@ -1196,16 +1449,31 @@
     transform-origin: left center;
     transition: transform 200ms linear;
   }
-  .rd-reto-acciones {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
+  .rd-reto-refuerzo {
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.6rem;
+    background: var(--rd-amber-bg);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    font-size: var(--sl-text-xs);
+  }
+  .rd-reto-refuerzo p {
+    margin: 0.25rem 0 0 0;
+    color: var(--sl-color-gray-1);
+    line-height: 1.42;
+  }
+  .rd-reto-botones {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 0.45rem;
+  }
+  .rd-reto-botones:has(> :only-child),
+  .rd-reto-botones:has(> [hidden]) {
+    grid-template-columns: 1fr;
   }
   .rd-reto-seg {
     font-family: var(--sl-font-mono);
     font-size: var(--sl-text-xs);
     font-weight: 700;
-    min-width: 3.1rem;
     color: var(--rd-amber-text);
   }
 

@@ -357,7 +357,7 @@ export function emitirCambio(motivo = "update"): void {
 }
 
 /** Sintetizador Web Audio ligero estilo Duolingo (0 archivos MP3 externos). */
-export function sonarEfecto(tipo: "check" | "celebrar" | "reto" | "pop"): void {
+export function sonarEfecto(tipo: "check" | "celebrar" | "reto" | "pop" | "repasar"): void {
   if (estaSilenciado()) return;
   try {
     const Ctx =
@@ -381,6 +381,10 @@ export function sonarEfecto(tipo: "check" | "celebrar" | "reto" | "pop"): void {
         { f: 987.77, t: 0.07, d: 0.13 },
       ],
       pop: [{ f: 740, t: 0, d: 0.06 }],
+      repasar: [
+        { f: 493.88, t: 0, d: 0.1 },
+        { f: 392.0, t: 0.1, d: 0.16 },
+      ],
     };
 
     for (const n of notas[tipo]) {
