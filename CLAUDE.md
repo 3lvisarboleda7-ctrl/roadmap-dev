@@ -10,7 +10,7 @@ Este repositorio **es el curso**: un cuaderno de entrenamiento fullstack que se 
 - **Rol de Claude:** escribir y actualizar las clases, y registrar las correcciones. Claude enseña y corrige, pero **nunca entrega soluciones antes del intento** de Elvis.
 - **Lo que NO va en este repo:** las soluciones de Elvis. Su código de práctica (`clase-01/ejercicios.js`, fotos de papel, etc.) vive en su repositorio privado aparte: `https://github.com/3lvisarboleda7-ctrl/roadmap-practica`. Aquí solo hay enunciados, explicaciones, tests de ejemplo y el registro de correcciones.
 - Elvis estudia Ingeniería de Sistemas en Lima, Perú. Todo el contenido va en **español**.
-- Empezó el 13 de diciembre de 2026.
+- Inicia el sábado 19 de diciembre de 2026.
 
 ## Roadmap
 

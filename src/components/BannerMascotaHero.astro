@@ -1,0 +1,443 @@
+---
+/**
+ * Tarjeta protagonista estilo Duolingo ("Coach Clawd") para Inicio y Tablero de Progreso.
+ * - Muestra a Clawd en primer plano con saludo reactivo, Racha diaria (llama), Nivel XP,
+ *   meta diaria (3 pasos/día) y calendario semanal L-M-X-J-V-S-D.
+ * - Botón táctil 3D "Continuar entrenando" que enlaza directo a la siguiente clase pendiente/en curso.
+ */
+interface Props {
+  compacto?: boolean;
+}
+const { compacto = false } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<section
+  class={`rd-hero-duo not-content ${compacto ? "es-compacto" : ""}`}
+  data-hero-duo
+  data-base={base}
+  aria-label="Resumen de racha y nivel con Coach Clawd"
+>
+  <div class="rd-duo-izq">
+    <div class="rd-duo-avatar" data-hero-avatar>
+      <svg
+        viewBox="0 0 22 14"
+        width="120"
+        height="76"
+        shape-rendering="crispEdges"
+        aria-hidden="true"
+      >
+        <g transform="translate(0, 1.5)">
+          <!-- Corona (visible solo cuando se cumple la meta diaria de 3 pasos) -->
+          <g class="hero-corona">
+            <rect x="4.5" y="0" width="5" height="1.2" fill="#FACC15"></rect>
+            <rect x="4.5" y="-1" width="1" height="1" fill="#FACC15"></rect>
+            <rect x="6.5" y="-1.3" width="1" height="1.3" fill="#FDE047"></rect>
+            <rect x="8.5" y="-1" width="1" height="1" fill="#FACC15"></rect>
+          </g>
+          <rect x="1" y="5" width="2" height="2" fill="#D97757"></rect>
+          <rect x="3" y="2" width="8" height="6" fill="#D97757"></rect>
+          <rect x="11" y="5" width="1" height="2" fill="#BF6345"></rect>
+          <rect x="12" y="5" width="2" height="2" fill="#D97757"></rect>
+          <rect x="3" y="8" width="1" height="2" fill="#D97757"></rect>
+          <rect x="5" y="8" width="1" height="2" fill="#D97757"></rect>
+          <rect x="8" y="8" width="1" height="2" fill="#D97757"></rect>
+          <rect x="10" y="8" width="1" height="2" fill="#D97757"></rect>
+          <rect x="5" y="3.5" width="1.2" height="1.3" fill="#141413"></rect>
+          <rect x="9" y="3.5" width="1.2" height="1.3" fill="#141413"></rect>
+          <rect x="5.7" y="3.6" width="0.4" height="0.4" fill="#FFFFFF"></rect>
+          <rect x="9.7" y="3.6" width="0.4" height="0.4" fill="#FFFFFF"></rect>
+          <!-- Varita en reposo (cuando aún no hay racha activa hoy) -->
+          <g class="hero-varita">
+            <rect x="13" y="5.6" width="3.4" height="0.8" fill="#141413"></rect>
+            <rect x="16.6" y="5.2" width="1" height="1" fill="#F2C96B"></rect>
+            <rect x="17.6" y="4.2" width="0.9" height="0.9" fill="#C6A366"></rect>
+            <rect x="17.6" y="6.3" width="0.9" height="0.9" fill="#F2C96B"></rect>
+          </g>
+          <!-- Llama estilo Duo (solo cuando la racha de hoy está encendida) -->
+          <g class="hero-llama">
+            <rect x="14.2" y="4.6" width="3.2" height="2.6" fill="#FF9600"></rect>
+            <rect x="14.8" y="3.3" width="2.1" height="1.6" fill="#FF9600"></rect>
+            <rect x="15.3" y="2.2" width="1.1" height="1.2" fill="#FFC800"></rect>
+            <rect x="15.0" y="5.0" width="1.6" height="1.8" fill="#FFC800"></rect>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <div class="rd-duo-mensaje">
+      <div class="rd-duo-chips">
+        <span class="rd-duo-nivel" data-hero-nivel>
+          Nivel 1 · Iniciando en Papel
+        </span>
+        <span class="rd-duo-meta" data-hero-meta>
+          Meta de hoy: 0 / 3 pasos
+        </span>
+      </div>
+      <p class="rd-duo-frase" data-hero-frase>
+        ¡Hola, Elvis! Completa 3 pasos hoy sin IA para encender tu racha diaria.
+      </p>
+      <div class="rd-duo-xp-bar-wrap">
+        <div class="rd-duo-xp-track" aria-hidden="true">
+          <div class="rd-duo-xp-fill" data-hero-xp-bar style="transform: scaleX(0)"></div>
+        </div>
+        <span class="rd-duo-xp-txt" data-hero-xp-txt>
+          0 XP
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="rd-duo-der">
+    <div class="rd-duo-stats">
+      <div class="rd-duo-stat-box" data-hero-racha-box>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
+          <path d="M12 2c.5 3.5 3.5 5.5 4.5 8.5.8 2.4-.3 5.5-2.5 6.8.4-1.6-.2-3.2-1.5-4.3-.3 1.8-1.8 3.2-1.8 5 0 1.2.5 2.2 1.3 3-3.6-.4-6-3.3-6-6.9 0-3.3 2.1-5.6 3.7-7.7C10.8 5 11.7 3.6 12 2z"></path>
+        </svg>
+        <div>
+          <strong data-hero-racha>0 días</strong>
+          <span data-hero-mejor>Mejor: 0d</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calendario semanal L M X J V S D -->
+    <div class="rd-duo-semana" data-hero-semana aria-label="Actividad de esta semana"></div>
+
+    {!compacto && (
+      <a class="rd-duo-cta" data-hero-cta href={`${base}/diagnostico/clase-00/`}>
+        Entrenar ahora →
+      </a>
+    )}
+  </div>
+</section>
+
+<script>
+  import {
+    FECHA_INICIO_OFICIAL,
+    PREFIX,
+    diasHastaInicio,
+    obtenerNivel,
+    obtenerRacha,
+  } from "../scripts/gamificacion";
+
+  const RUTAS_CLASES = [
+    { id: "clase-00", titulo: "Clase 00 · Diagnóstico", href: "/diagnostico/clase-00/", total: 5 },
+    { id: "clase-01", titulo: "Clase 01 · Tipos y scope", href: "/fase-1/clase-01/", total: 7 },
+    {
+      id: "proyecto-01",
+      titulo: "Proyecto 01 · Buscador",
+      href: "/entrevistas/proyecto-01/",
+      total: 3,
+    },
+    {
+      id: "proyecto-02",
+      titulo: "Proyecto 02 · ContextApp",
+      href: "/entrevistas/proyecto-02/",
+      total: 3,
+    },
+  ];
+
+  function siguienteClaseActiva(base: string): { titulo: string; url: string } {
+    for (const c of RUTAS_CLASES) {
+      if (localStorage.getItem(`${PREFIX}aprobada:${c.id}`) === "1") continue;
+      return { titulo: c.titulo, url: `${base}${c.href}` };
+    }
+    return { titulo: "Tablero de progreso", url: `${base}/inicio/progreso/` };
+  }
+
+  document.querySelectorAll<HTMLElement>("[data-hero-duo]").forEach((card) => {
+    if (card.dataset.listo === "1") return;
+    card.dataset.listo = "1";
+
+    const base = card.dataset.base ?? "";
+    const elNivel = card.querySelector<HTMLElement>("[data-hero-nivel]")!;
+    const elMeta = card.querySelector<HTMLElement>("[data-hero-meta]")!;
+    const elFrase = card.querySelector<HTMLElement>("[data-hero-frase]")!;
+    const elXpBar = card.querySelector<HTMLElement>("[data-hero-xp-bar]")!;
+    const elXpTxt = card.querySelector<HTMLElement>("[data-hero-xp-txt]")!;
+    const elRachaBox = card.querySelector<HTMLElement>("[data-hero-racha-box]")!;
+    const elRacha = card.querySelector<HTMLElement>("[data-hero-racha]")!;
+    const elMejor = card.querySelector<HTMLElement>("[data-hero-mejor]")!;
+    const elSemana = card.querySelector<HTMLElement>("[data-hero-semana]")!;
+    const elCorona = card.querySelector<SVGGElement>(".hero-corona");
+    const elCta = card.querySelector<HTMLAnchorElement>("[data-hero-cta]");
+
+    function pintar() {
+      const nivel = obtenerNivel();
+      const racha = obtenerRacha();
+
+      elNivel.textContent = `Nivel ${nivel.nivel} · ${nivel.titulo}`;
+      const metaCumplida = racha.pasosHoy >= racha.metaDiaria;
+      elMeta.textContent = metaCumplida
+        ? `¡Meta diaria cumplida! (${racha.pasosHoy}/${racha.metaDiaria})`
+        : `Meta de hoy: ${racha.pasosHoy} / ${racha.metaDiaria} pasos`;
+      elMeta.classList.toggle("cumplida", metaCumplida);
+      card.classList.toggle("meta-cumplida", metaCumplida);
+      card.classList.toggle("racha-activa", racha.activoHoy);
+      if (elCorona) elCorona.toggleAttribute("hidden", !metaCumplida);
+
+      elXpBar.style.transform = `scaleX(${nivel.progresoRatio})`;
+      elXpTxt.textContent = `${nivel.xpTotal} XP totales (${nivel.xpEnNivel}/${nivel.xpParaSiguiente} sig. nivel)`;
+
+      elRacha.textContent = `${racha.actual} ${racha.actual === 1 ? "día" : "días"}`;
+      elMejor.textContent = `Mejor: ${racha.mejor}d`;
+      elRachaBox.classList.toggle("encendida", racha.activoHoy);
+
+      const sig = siguienteClaseActiva(base);
+      if (elCta) {
+        elCta.href = sig.url;
+        elCta.textContent = `Ir a ${sig.titulo} →`;
+      }
+
+      const faltanInicio = diasHastaInicio(FECHA_INICIO_OFICIAL);
+      if (metaCumplida) {
+        elFrase.textContent = `¡Imparable! Ya cumpliste la meta de hoy y tu racha va en ${racha.actual} día(s). ¿Sumamos un paso extra?`;
+      } else if (racha.activoHoy) {
+        const faltan = racha.metaDiaria - racha.pasosHoy;
+        elFrase.textContent = `¡Racha encendida! Solo te falta(n) ${faltan} paso(s) para coronar tu meta diaria.`;
+      } else if (racha.actual > 0) {
+        elFrase.textContent = `¡Cuidado con tu racha de ${racha.actual} día(s)! Haz un paso o reto oral hoy antes de medianoche.`;
+      } else if (faltanInicio > 0) {
+        elFrase.textContent = `Arrancamos oficialmente el sábado 19 de diciembre (faltan ${faltanInicio} días). Todo está en cero y listo para tu Diagnóstico.`;
+      } else {
+        elFrase.textContent = `¡Empecemos hoy! Marca tu primer avance o lanza un reto oral de 30s con Clawd para abrir tu racha.`;
+      }
+
+      elSemana.innerHTML = "";
+      racha.semana.forEach((dia) => {
+        const pill = document.createElement("div");
+        pill.className = "rd-dia-pill";
+        if (dia.activo) pill.classList.add("activo");
+        if (dia.esHoy) pill.classList.add("hoy");
+        pill.title = dia.fecha;
+        pill.textContent = dia.letra;
+        elSemana.appendChild(pill);
+      });
+    }
+
+    window.addEventListener("roadmap:gamificacion", pintar);
+    pintar();
+  });
+</script>
+
+<style>
+  .rd-hero-duo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.2rem 1.35rem;
+    margin: 1rem 0 1.35rem 0;
+    border-radius: 1.15rem;
+    border: 2px solid var(--rd-border-strong);
+    background: linear-gradient(135deg, var(--rd-surface) 0%, var(--sl-color-accent-low) 100%);
+    box-shadow: var(--rd-shadow-md);
+  }
+  .rd-duo-izq {
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    flex: 1 1 21rem;
+  }
+  .rd-duo-avatar {
+    flex-shrink: 0;
+    filter: drop-shadow(2px 0 0 #ffffff) drop-shadow(-2px 0 0 #ffffff) drop-shadow(0 2px 0 #ffffff)
+      drop-shadow(0 -2px 0 #ffffff) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.25));
+    animation: hero-clawd-float 3.2s ease-in-out infinite;
+  }
+  .hero-corona,
+  .hero-llama {
+    display: none;
+  }
+  .rd-hero-duo.meta-cumplida .hero-corona {
+    display: inline;
+  }
+  .rd-hero-duo.racha-activa .hero-llama {
+    display: inline;
+  }
+  .rd-hero-duo.racha-activa .hero-varita {
+    display: none;
+  }
+  .rd-duo-mensaje {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-width: 0;
+    flex: 1;
+  }
+  .rd-duo-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .rd-duo-nivel,
+  .rd-duo-meta {
+    font-size: 0.73rem;
+    font-weight: 700;
+    padding: 0.18rem 0.6rem;
+    border-radius: 999px;
+  }
+  .rd-duo-nivel {
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-duo-meta {
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-gray-2);
+  }
+  .rd-duo-meta.cumplida {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-duo-frase {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+    line-height: 1.45;
+  }
+  .rd-duo-xp-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.22rem;
+  }
+  .rd-duo-xp-track {
+    width: 100%;
+    max-width: 24rem;
+    height: 0.52rem;
+    border-radius: 999px;
+    background: var(--sl-color-gray-5);
+    border: 1px solid var(--rd-border);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+  }
+  .rd-duo-xp-fill {
+    width: 100%;
+    height: 100%;
+    background: #22c55e;
+    transform-origin: left center;
+    transition: transform 280ms ease;
+  }
+  .rd-duo-xp-txt {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-duo-der {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.65rem;
+    flex: 0 1 auto;
+  }
+  .rd-duo-stat-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.85rem;
+    border-radius: 0.85rem;
+    background: var(--rd-surface);
+    border: 1.5px solid var(--rd-border);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-duo-stat-box.encendida {
+    border-color: #ff9600;
+    color: #ff9600;
+  }
+  .rd-duo-stat-box strong {
+    display: block;
+    font-family: var(--sl-font-mono);
+    font-size: 1.05rem;
+    line-height: 1.15;
+    color: var(--sl-color-white);
+  }
+  .rd-duo-stat-box span {
+    display: block;
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* Semana L M X J V S D */
+  .rd-duo-semana {
+    display: flex;
+    gap: 0.32rem;
+  }
+  .rd-duo-semana :global(.rd-dia-pill) {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    border: 1.5px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-duo-semana :global(.rd-dia-pill.hoy) {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-white);
+  }
+  .rd-duo-semana :global(.rd-dia-pill.activo) {
+    background: #ff9600;
+    border-color: #ff9600;
+    color: #1c1917;
+  }
+
+  /* Botón CTA 3D estilo Duolingo */
+  .rd-duo-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem; /* 44px táctil */
+    padding: 0.5rem 1.15rem;
+    border-radius: 0.75rem;
+    background: #22c55e;
+    color: #052e16 !important;
+    font-size: var(--sl-text-sm);
+    font-weight: 800;
+    text-decoration: none !important;
+    box-shadow: 0 4px 0 #15803d;
+    transition:
+      transform 100ms ease,
+      filter 150ms ease;
+  }
+  .rd-duo-cta:hover {
+    filter: brightness(1.06);
+  }
+  .rd-duo-cta:active {
+    transform: translateY(2px);
+    box-shadow: 0 2px 0 #15803d;
+  }
+
+  @keyframes hero-clawd-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
+  @media (max-width: 680px) {
+    .rd-duo-izq {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .rd-duo-der {
+      width: 100%;
+      align-items: stretch;
+    }
+    .rd-duo-semana {
+      justify-content: space-between;
+    }
+  }
+</style>

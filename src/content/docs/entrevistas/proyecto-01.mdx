@@ -8,6 +8,7 @@ sidebar:
 
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import PistasClawd from "../../../components/PistasClawd.astro";
 
 Objetivo: poder explicar y defender tu buscador sin IA ni notas, como en una entrevista. Tiempo total: 40 minutos.
 
@@ -54,3 +55,32 @@ Dibuja el flujo completo con cajas y flechas, desde que llega el PDF escaneado h
 ## Corrección
 
 Pendiente de tu entrega.
+
+<PistasClawd
+  ejercicios={[
+    {
+      id: "p01-embeddings",
+      nombre: "1. Embeddings y chunking",
+      pista1:
+        "Indica nombre exacto del modelo, dimensionalidad del vector y por qué importa si cabe en la ventana de contexto del modelo.",
+      pista2:
+        "Compara vectorizar un PDF entero (diluye temas específicos) frente a dividir por fragmentos con solapamiento (mejor precisión al recuperar el párrafo exacto).",
+    },
+    {
+      id: "p01-reranker",
+      nombre: "3. Dos etapas + Reranker",
+      pista1:
+        "Compara el costo computacional de comparar vectores precalculados en pgvector frente a pasar pares (consulta, texto) juntos por un cross-encoder.",
+      pista2:
+        "La etapa 1 (bi-encoder + índice ANN) filtra rápido un top-K candidato; la etapa 2 (reranker) aplica atención cruzada fina solo sobre esos K documentos.",
+    },
+    {
+      id: "p01-concurrencia",
+      nombre: "5. Tiempo real (5 usuarios)",
+      pista1:
+        "Distingue dos problemas: cómo se enteran los demás navegadores de un cambio (transporte) y quién gana si dos guardan la misma tarjeta a la vez (consistencia).",
+      pista2:
+        "Piensa si usaste WebSockets, SSE o polling para notificar, y si en base de datos prevalece el último en escribir (last-write-wins) o bloqueo optimista por versión/updated_at.",
+    },
+  ]}
+/>

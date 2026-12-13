@@ -9,6 +9,7 @@ sidebar:
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import PistasClawd from "../../../components/PistasClawd.astro";
 import Respuesta from "../../../components/Respuesta.astro";
 
 Fase N, semana N. Unas N horas, sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
@@ -122,3 +123,14 @@ Hazlos cuando termines los N bloques.
 ## Corrección
 
 Pendiente de tu entrega.
+
+<PistasClawd
+  ejercicios={[
+    {
+      id: "cNN-funcion",
+      nombre: "[nombreFuncion]",
+      pista1: "[Pregunta guía o orientación conceptual sin código de solución.]",
+      pista2: "[Pista sobre estructura de datos o caso borde a vigilar, sin regalar el código.]",
+    },
+  ]}
+/>

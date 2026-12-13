@@ -3,5 +3,6 @@ dist
 .astro
 package-lock.json
 public
+docs/arquitectura.archify.json
 # Prettier no entiende MDX 3 (imports y componentes de Starlight). Los .mdx los revisa markdownlint.
 *.mdx

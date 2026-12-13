@@ -1,0 +1,654 @@
+---
+/**
+ * Suite de gráficos estadísticos interactivos (ui-ux-pro-max):
+ * 1. Anillo Donut SVG (proporción Aprobadas vs En curso vs Sin empezar + % global de pasos).
+ * 2. Gráfico de Columnas SVG de últimos 14 días con línea de meta diaria (3 acciones/día) y métricas.
+ * 3. Mapa de Calor de Constancia de 8 semanas (56 días) estilo GitHub/Duolingo con marcador del inicio (19 dic).
+ * Cero librerías pesadas externas, 100% offline en la PWA y reactivo/reversible en tiempo real.
+ */
+interface ClaseResumen {
+  id: string;
+  total?: number;
+  estadoRepo?: "Pendiente" | "Entregada" | "Aprobada";
+}
+
+interface Props {
+  clases: ClaseResumen[];
+}
+
+const { clases } = Astro.props;
+const payloadClases = JSON.stringify(clases);
+---
+
+<section
+  class="rd-charts-grid not-content"
+  data-charts-root
+  data-clases={payloadClases}
+  aria-label="Gráficos estadísticos de progreso"
+>
+  <!-- Gráfico 1: Anillo Donut de distribución -->
+  <article class="rd-chart-card">
+    <header class="rd-chart-head">
+      <div>
+        <h3 class="rd-chart-title">Distribución de entregas</h3>
+        <p class="rd-chart-sub">Proporción actual de clases y pasos</p>
+      </div>
+    </header>
+
+    <div class="rd-donut-wrap">
+      <div class="rd-donut-svg-box">
+        <svg viewBox="0 0 132 132" width="128" height="128" aria-hidden="true">
+          <circle
+            cx="66"
+            cy="66"
+            r="50"
+            fill="none"
+            stroke="var(--sl-color-gray-5)"
+            stroke-width="14"
+          ></circle>
+          <!-- Segmento En curso (índigo) -->
+          <circle
+            data-donut-curso
+            cx="66"
+            cy="66"
+            r="50"
+            fill="none"
+            stroke="#6366f1"
+            stroke-width="14"
+            stroke-dasharray="0 314.16"
+            transform="rotate(-90 66 66)"
+          ></circle>
+          <!-- Segmento Aprobadas (esmeralda) -->
+          <circle
+            data-donut-ok
+            cx="66"
+            cy="66"
+            r="50"
+            fill="none"
+            stroke="#22c55e"
+            stroke-width="14"
+            stroke-dasharray="0 314.16"
+            transform="rotate(-90 66 66)"
+          ></circle>
+        </svg>
+        <div class="rd-donut-center">
+          <strong data-donut-pct>0%</strong>
+          <span data-donut-pasos>0/0 pasos</span>
+        </div>
+      </div>
+
+      <ul class="rd-donut-legend">
+        <li>
+          <span class="rd-dot rd-dot-ok" aria-hidden="true"></span>
+          <span class="rd-leg-name">Aprobadas</span>
+          <strong data-leg-ok>0 (0%)</strong>
+        </li>
+        <li>
+          <span class="rd-dot rd-dot-curso" aria-hidden="true"></span>
+          <span class="rd-leg-name">En curso</span>
+          <strong data-leg-curso>0 (0%)</strong>
+        </li>
+        <li>
+          <span class="rd-dot rd-dot-vacio" aria-hidden="true"></span>
+          <span class="rd-leg-name">Sin empezar</span>
+          <strong data-leg-vacio>0 (100%)</strong>
+        </li>
+      </ul>
+    </div>
+  </article>
+
+  <!-- Gráfico 2: Columnas de actividad últimos 14 días vs Meta diaria -->
+  <article class="rd-chart-card">
+    <header class="rd-chart-head">
+      <div>
+        <h3 class="rd-chart-title">Actividad diaria (14 días)</h3>
+        <p class="rd-chart-sub">Pasos y retos por día frente a la meta (3/día)</p>
+      </div>
+    </header>
+
+    <div class="rd-bars-box">
+      <svg
+        class="rd-bars-svg"
+        data-bars-svg
+        viewBox="0 0 364 136"
+        role="img"
+        aria-label="Gráfico de barras de actividad en los últimos 14 días"
+      ></svg>
+    </div>
+
+    <div class="rd-stats-strip">
+      <div>
+        <span>Total 14d</span>
+        <strong data-stat-total14>0 pasos</strong>
+      </div>
+      <div>
+        <span>Media activa</span>
+        <strong data-stat-media14>0.0 / día</strong>
+      </div>
+      <div>
+        <span>Días en meta</span>
+        <strong data-stat-metas14>0 / 14</strong>
+      </div>
+    </div>
+  </article>
+
+  <!-- Gráfico 3: Mapa de calor de constancia (8 semanas / 56 días) -->
+  <article class="rd-chart-card rd-chart-wide">
+    <header class="rd-chart-head">
+      <div>
+        <h3 class="rd-chart-title">Mapa de calor de constancia (8 semanas)</h3>
+        <p class="rd-chart-sub">
+          Cada celda representa un día · El borde ámbar marca tu arranque oficial (sáb 19 dic)
+        </p>
+      </div>
+      <div class="rd-heat-scale" aria-label="Escala de intensidad">
+        <span>0</span>
+        <i class="lv-0"></i>
+        <i class="lv-1"></i>
+        <i class="lv-2"></i>
+        <i class="lv-3"></i>
+        <span>5+ pasos</span>
+      </div>
+    </header>
+
+    <div class="rd-heatmap-wrap">
+      <div class="rd-heat-days" aria-hidden="true">
+        <span>Lun</span>
+        <span>Mié</span>
+        <span>Vie</span>
+        <span>Dom</span>
+      </div>
+      <div class="rd-heat-grid" data-heat-grid></div>
+    </div>
+  </article>
+</section>
+
+<script>
+  import { META_PASOS_DIARIA, PREFIX, obtenerSerieDiaria } from "../scripts/gamificacion";
+
+  interface ClaseResumen {
+    id: string;
+    total?: number;
+    estadoRepo?: "Pendiente" | "Entregada" | "Aprobada";
+  }
+
+  const CIRC = 2 * Math.PI * 50; // ~314.159
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  document.querySelectorAll<HTMLElement>("[data-charts-root]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let clases: ClaseResumen[] = [];
+    try {
+      clases = JSON.parse(root.dataset.clases ?? "[]");
+    } catch {
+      clases = [];
+    }
+
+    const donutOk = root.querySelector<SVGCircleElement>("[data-donut-ok]")!;
+    const donutCurso = root.querySelector<SVGCircleElement>("[data-donut-curso]")!;
+    const donutPct = root.querySelector<HTMLElement>("[data-donut-pct]")!;
+    const donutPasos = root.querySelector<HTMLElement>("[data-donut-pasos]")!;
+    const legOk = root.querySelector<HTMLElement>("[data-leg-ok]")!;
+    const legCurso = root.querySelector<HTMLElement>("[data-leg-curso]")!;
+    const legVacio = root.querySelector<HTMLElement>("[data-leg-vacio]")!;
+
+    const barsSvg = root.querySelector<SVGSVGElement>("[data-bars-svg]")!;
+    const statTotal14 = root.querySelector<HTMLElement>("[data-stat-total14]")!;
+    const statMedia14 = root.querySelector<HTMLElement>("[data-stat-media14]")!;
+    const statMetas14 = root.querySelector<HTMLElement>("[data-stat-metas14]")!;
+
+    const heatGrid = root.querySelector<HTMLElement>("[data-heat-grid]")!;
+
+    function pintarDonut() {
+      let aprobadas = 0;
+      let enCurso = 0;
+      let sinEmpezar = 0;
+      let pasosHechos = 0;
+      let pasosTotales = 0;
+
+      clases.forEach((c) => {
+        const guardado = Number(localStorage.getItem(`${PREFIX}total:${c.id}`) ?? 0);
+        const total = guardado > 0 ? guardado : (c.total ?? 0);
+        let hechos = 0;
+        for (let i = 0; i < total; i++) {
+          if (localStorage.getItem(`${PREFIX}check:${c.id}:${i}`) === "1") hechos++;
+        }
+        const valAprob = localStorage.getItem(`${PREFIX}aprobada:${c.id}`);
+        const estaAprobada = valAprob === "1" || (valAprob === null && c.estadoRepo === "Aprobada");
+
+        const efectivos = estaAprobada ? total : hechos;
+        pasosHechos += efectivos;
+        pasosTotales += total;
+
+        if (estaAprobada) aprobadas++;
+        else if (hechos > 0) enCurso++;
+        else sinEmpezar++;
+      });
+
+      const n = Math.max(1, clases.length);
+      const lenOk = (aprobadas / n) * CIRC;
+      const lenCurso = (enCurso / n) * CIRC;
+
+      donutOk.setAttribute("stroke-dasharray", `${lenOk.toFixed(2)} ${CIRC.toFixed(2)}`);
+      donutOk.setAttribute("stroke-dashoffset", "0");
+
+      donutCurso.setAttribute("stroke-dasharray", `${lenCurso.toFixed(2)} ${CIRC.toFixed(2)}`);
+      donutCurso.setAttribute("stroke-dashoffset", `${(-lenOk).toFixed(2)}`);
+
+      const pctPasos = pasosTotales > 0 ? Math.round((pasosHechos / pasosTotales) * 100) : 0;
+      donutPct.textContent = `${pctPasos}%`;
+      donutPasos.textContent = `${pasosHechos}/${pasosTotales} pasos`;
+
+      legOk.textContent = `${aprobadas} (${Math.round((aprobadas / n) * 100)}%)`;
+      legCurso.textContent = `${enCurso} (${Math.round((enCurso / n) * 100)}%)`;
+      legVacio.textContent = `${sinEmpezar} (${Math.round((sinEmpezar / n) * 100)}%)`;
+    }
+
+    function pintarBarrasYHeatmap() {
+      const serie56 = obtenerSerieDiaria(56);
+      const serie14 = serie56.slice(-14);
+
+      // --- 1. Gráfico de Barras 14 días ---
+      barsSvg.innerHTML = "";
+      const maxVal = Math.max(4, META_PASOS_DIARIA + 1, ...serie14.map((d) => d.pasos));
+      const baseY = 108;
+      const topY = 18;
+      const altoUtil = baseY - topY;
+
+      // Línea base
+      const ejeBase = document.createElementNS(SVG_NS, "line");
+      ejeBase.setAttribute("x1", "8");
+      ejeBase.setAttribute("x2", "356");
+      ejeBase.setAttribute("y1", String(baseY));
+      ejeBase.setAttribute("y2", String(baseY));
+      ejeBase.setAttribute("stroke", "var(--sl-color-hairline-light)");
+      ejeBase.setAttribute("stroke-width", "1");
+      barsSvg.appendChild(ejeBase);
+
+      // Línea punteada de Meta diaria (3 pasos)
+      const metaY = baseY - (META_PASOS_DIARIA / maxVal) * altoUtil;
+      const lineaMeta = document.createElementNS(SVG_NS, "line");
+      lineaMeta.setAttribute("x1", "8");
+      lineaMeta.setAttribute("x2", "356");
+      lineaMeta.setAttribute("y1", metaY.toFixed(1));
+      lineaMeta.setAttribute("y2", metaY.toFixed(1));
+      lineaMeta.setAttribute("stroke", "#f59e0b");
+      lineaMeta.setAttribute("stroke-width", "1.2");
+      lineaMeta.setAttribute("stroke-dasharray", "4 3");
+      barsSvg.appendChild(lineaMeta);
+
+      const txtMeta = document.createElementNS(SVG_NS, "text");
+      txtMeta.setAttribute("x", "354");
+      txtMeta.setAttribute("y", (metaY - 4).toFixed(1));
+      txtMeta.setAttribute("text-anchor", "end");
+      txtMeta.setAttribute("fill", "var(--rd-amber-text)");
+      txtMeta.setAttribute("font-size", "8.5");
+      txtMeta.setAttribute("font-family", "var(--sl-font-mono)");
+      txtMeta.textContent = `Meta (${META_PASOS_DIARIA})`;
+      barsSvg.appendChild(txtMeta);
+
+      const pasoX = 344 / 14;
+      const barW = 15;
+      let suma14 = 0;
+      let diasActivos14 = 0;
+      let diasMeta14 = 0;
+
+      serie14.forEach((d, idx) => {
+        suma14 += d.pasos;
+        if (d.pasos > 0) diasActivos14++;
+        if (d.pasos >= META_PASOS_DIARIA) diasMeta14++;
+
+        const cx = 10 + idx * pasoX + pasoX / 2;
+        const h = d.pasos > 0 ? Math.max(5, (d.pasos / maxVal) * altoUtil) : 2;
+        const y = baseY - h;
+
+        const rect = document.createElementNS(SVG_NS, "rect");
+        rect.setAttribute("x", (cx - barW / 2).toFixed(1));
+        rect.setAttribute("y", y.toFixed(1));
+        rect.setAttribute("width", String(barW));
+        rect.setAttribute("height", h.toFixed(1));
+        rect.setAttribute("rx", "3.5");
+        const color =
+          d.pasos >= META_PASOS_DIARIA
+            ? "#22c55e"
+            : d.pasos > 0
+              ? "#6366f1"
+              : "var(--sl-color-gray-5)";
+        rect.setAttribute("fill", color);
+
+        const title = document.createElementNS(SVG_NS, "title");
+        title.textContent = `${d.etiquetaCorta}: ${d.pasos} paso(s)`;
+        rect.appendChild(title);
+        barsSvg.appendChild(rect);
+
+        if (d.pasos > 0) {
+          const valTxt = document.createElementNS(SVG_NS, "text");
+          valTxt.setAttribute("x", cx.toFixed(1));
+          valTxt.setAttribute("y", (y - 3.5).toFixed(1));
+          valTxt.setAttribute("text-anchor", "middle");
+          valTxt.setAttribute("fill", "var(--sl-color-white)");
+          valTxt.setAttribute("font-size", "8.5");
+          valTxt.setAttribute("font-weight", "700");
+          valTxt.setAttribute("font-family", "var(--sl-font-mono)");
+          valTxt.textContent = String(d.pasos);
+          barsSvg.appendChild(valTxt);
+        }
+
+        if (d.esHoy || idx % 3 === 1) {
+          const lbl = document.createElementNS(SVG_NS, "text");
+          lbl.setAttribute("x", cx.toFixed(1));
+          lbl.setAttribute("y", "124");
+          lbl.setAttribute("text-anchor", "middle");
+          lbl.setAttribute(
+            "fill",
+            d.esHoy ? "var(--sl-color-text-accent)" : "var(--sl-color-gray-3)",
+          );
+          lbl.setAttribute("font-size", "8.5");
+          lbl.setAttribute("font-weight", d.esHoy ? "700" : "500");
+          lbl.setAttribute("font-family", "var(--sl-font-mono)");
+          lbl.textContent = d.esHoy ? "Hoy" : d.etiquetaCorta.replace(".", "");
+          barsSvg.appendChild(lbl);
+        }
+      });
+
+      statTotal14.textContent = `${suma14} ${suma14 === 1 ? "paso" : "pasos"}`;
+      const media = diasActivos14 > 0 ? (suma14 / diasActivos14).toFixed(1) : "0.0";
+      statMedia14.textContent = `${media} / día`;
+      statMetas14.textContent = `${diasMeta14} / 14`;
+
+      // --- 2. Mapa de calor (alineado Lunes..Domingo en columnas semanales) ---
+      heatGrid.innerHTML = "";
+      // Añadimos celdas desde hace 7 semanas completas (Lunes) más los días de la semana actual + próxima semana para mostrar también el sáb 19 dic
+      const hoy = new Date();
+      const diaSemHoy = hoy.getDay(); // 0 dom .. 6 sáb
+      const offsetLunesActual = diaSemHoy === 0 ? -6 : 1 - diaSemHoy;
+      const lunesActual = new Date(hoy);
+      lunesActual.setDate(hoy.getDate() + offsetLunesActual);
+
+      // Mostramos 6 semanas pasadas + semana actual + semana siguiente (8 columnas = 56 días, incluye sáb 19 dic!)
+      const mapaPasos = new Map(serie56.map((s) => [s.fecha, s.pasos]));
+      const inicioGrid = new Date(lunesActual);
+      inicioGrid.setDate(lunesActual.getDate() - 6 * 7);
+
+      const hoyIso = serie56[serie56.length - 1]?.fecha ?? "";
+
+      for (let col = 0; col < 8; col++) {
+        const colEl = document.createElement("div");
+        colEl.className = "rd-heat-col";
+        for (let fila = 0; fila < 7; fila++) {
+          const d = new Date(inicioGrid);
+          d.setDate(inicioGrid.getDate() + col * 7 + fila);
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, "0");
+          const day = String(d.getDate()).padStart(2, "0");
+          const iso = `${y}-${m}-${day}`;
+          const pasos = mapaPasos.get(iso) ?? 0;
+
+          const celda = document.createElement("span");
+          const nivelInt = pasos >= 5 ? 3 : pasos >= 3 ? 2 : pasos >= 1 ? 1 : 0;
+          celda.className = `rd-heat-cell lv-${nivelInt}`;
+          if (iso === hoyIso) celda.classList.add("es-hoy");
+          if (iso === "2026-12-19") celda.classList.add("es-inicio");
+
+          const fmt = d.toLocaleDateString("es-PE", {
+            weekday: "short",
+            day: "numeric",
+            month: "short",
+          });
+          celda.title =
+            iso === "2026-12-19"
+              ? `${fmt} (Inicio oficial): ${pasos} paso(s)`
+              : `${fmt}: ${pasos} paso(s)`;
+          colEl.appendChild(celda);
+        }
+        heatGrid.appendChild(colEl);
+      }
+    }
+
+    function actualizarGraficos() {
+      pintarDonut();
+      pintarBarrasYHeatmap();
+    }
+
+    window.addEventListener("roadmap:gamificacion", actualizarGraficos);
+    actualizarGraficos();
+  });
+</script>
+
+<style>
+  .rd-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+  }
+
+  .rd-chart-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.85rem;
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+  }
+  .rd-chart-wide {
+    grid-column: 1 / -1;
+  }
+
+  .rd-chart-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .rd-chart-title {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+  .rd-chart-sub {
+    margin: 0.1rem 0 0 0;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  /* Donut */
+  .rd-donut-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-around;
+    gap: 1rem;
+    padding: 0.25rem 0;
+  }
+  .rd-donut-svg-box {
+    position: relative;
+    width: 128px;
+    height: 128px;
+    flex-shrink: 0;
+  }
+  .rd-donut-svg-box circle {
+    transition:
+      stroke-dasharray 280ms ease,
+      stroke-dashoffset 280ms ease;
+  }
+  .rd-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  .rd-donut-center strong {
+    font-family: var(--sl-font-mono);
+    font-size: 1.3rem;
+    line-height: 1.1;
+    color: var(--sl-color-white);
+  }
+  .rd-donut-center span {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    color: var(--sl-color-gray-3);
+    margin-top: 0.15rem;
+  }
+
+  .rd-donut-legend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 10.5rem;
+  }
+  .rd-donut-legend li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    font-size: var(--sl-text-xs);
+  }
+  .rd-dot {
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .rd-dot-ok {
+    background: #22c55e;
+  }
+  .rd-dot-curso {
+    background: #6366f1;
+  }
+  .rd-dot-vacio {
+    background: var(--sl-color-gray-4);
+  }
+  .rd-leg-name {
+    flex: 1;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-donut-legend strong {
+    font-family: var(--sl-font-mono);
+    color: var(--sl-color-white);
+  }
+
+  /* Barras 14 días */
+  .rd-bars-box {
+    width: 100%;
+  }
+  .rd-bars-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .rd-stats-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    font-size: var(--sl-text-xs);
+  }
+  .rd-stats-strip span {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-stats-strip strong {
+    font-family: var(--sl-font-mono);
+    color: var(--sl-color-white);
+  }
+
+  /* Heatmap 8 semanas */
+  .rd-heat-scale {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-heat-scale i,
+  .rd-heatmap-wrap :global(.rd-heat-cell) {
+    display: inline-block;
+    width: 0.95rem;
+    height: 0.95rem;
+    border-radius: 0.24rem;
+    border: 1px solid var(--rd-border);
+  }
+  .rd-heat-scale .lv-0,
+  .rd-heatmap-wrap :global(.lv-0) {
+    background: var(--rd-surface-elevated);
+  }
+  .rd-heat-scale .lv-1,
+  .rd-heatmap-wrap :global(.lv-1) {
+    background: rgba(34, 197, 94, 0.32);
+    border-color: rgba(34, 197, 94, 0.5);
+  }
+  .rd-heat-scale .lv-2,
+  .rd-heatmap-wrap :global(.lv-2) {
+    background: rgba(34, 197, 94, 0.65);
+    border-color: #22c55e;
+  }
+  .rd-heat-scale .lv-3,
+  .rd-heatmap-wrap :global(.lv-3) {
+    background: #22c55e;
+    border-color: #16a34a;
+  }
+
+  .rd-heatmap-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+  }
+  .rd-heat-days {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 7.5rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-heat-grid {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(1.3rem, 1fr));
+    gap: 0.35rem;
+    flex: 1;
+    max-width: 28rem;
+  }
+  .rd-heat-grid :global(.rd-heat-col) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .rd-heat-grid :global(.rd-heat-cell) {
+    width: 100%;
+    height: 0.92rem;
+  }
+  .rd-heat-grid :global(.rd-heat-cell.es-hoy) {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 1px;
+  }
+  .rd-heat-grid :global(.rd-heat-cell.es-inicio) {
+    outline: 2px solid #f59e0b;
+    outline-offset: 1px;
+  }
+
+  @media (max-width: 720px) {
+    .rd-charts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

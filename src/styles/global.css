@@ -96,6 +96,10 @@
 }
 
 /* Base y accesibilidad global */
+[hidden] {
+  display: none !important;
+}
+
 html {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-tap-highlight-color: transparent;
@@ -246,6 +250,7 @@ header.header {
   }
   .right-sidebar {
     width: 13.5rem !important;
+    padding-bottom: 10rem !important;
   }
   [data-has-sidebar][data-has-toc] .main-pane {
     --sl-content-margin-inline: auto !important;
@@ -266,6 +271,13 @@ header.header {
   padding: 1rem;
   overflow-x: auto;
   box-shadow: var(--rd-shadow-sm);
+}
+
+/* Reservar margen inferior en móvil/tablet para que la mascota flotante nunca tape botones finales */
+@media (max-width: 768px) {
+  footer.sl-flex {
+    padding-bottom: 5.25rem;
+  }
 }
 
 /* Respeto estricto por reducción de movimiento */
