@@ -30,7 +30,7 @@ Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: *
 
 ## Parte B · Repreguntas (20 min)
 
-Primero entrena en voz alta con el **simulador a ciegas** (saca una repregunta a la vez, grábate localmente para detectar muletillas y revisa la rúbrica) y luego deja tus cinco respuestas por escrito para la entrega.
+Responde en voz alta con el **simulador a ciegas**: destapa una repregunta a la vez, graba tu voz (queda guardada por pregunta para que la descargues si gustas y se transcribe automáticamente en español) y envía el paquete al final en el chat para que **el entrevistador evalúe tus respuestas** (sin autocalificación tuya).
 
 <SimuladorEntrevista
   proyectoId="proyecto-01"
@@ -40,55 +40,31 @@ Primero entrena en voz alta con el **simulador a ciegas** (saca una repregunta a
       categoria: "1 · Embeddings",
       enunciado:
         "¿Qué modelo de embeddings usaste? ¿Cuántas dimensiones tenía y corría en local o por API?",
-      criterios: [
-        "Dije el nombre exacto del modelo y su número de dimensiones",
-        "Expliqué dónde corría (local/contenedor vs. API) y por qué convenía para privacidad o costo",
-      ],
     },
     {
       categoria: "2 · Chunking",
       enunciado:
         "¿Vectorizabas el documento completo o por fragmentos (chunking)? ¿Con qué criterio definiste el tamaño?",
-      criterios: [
-        "Expliqué qué ocurre si vectorizas un PDF largo completo frente a dividirlo en fragmentos",
-        "Mencioné tamaño aproximado del fragmento o solapamiento (overlap) para no cortar ideas",
-      ],
     },
     {
       categoria: "3 · Búsqueda en dos etapas",
       enunciado:
         "¿Por qué hiciste búsqueda en dos etapas (pgvector + reranker) en vez de pasar todos los documentos directamente por el reranker?",
-      criterios: [
-        "Comparé latencia/costo de buscar vectores precalculados frente a evaluar pares (consulta, documento) en un cross-encoder",
-        "Expliqué cuántos candidatos top-K pasaban de la etapa 1 al reranker",
-      ],
     },
     {
       categoria: "4 · Evidencia empírica en OCR",
       enunciado:
         "Descartaste un modelo previo de corrección de imagen y dejaste Tesseract puro. ¿Cómo mediste que era mejor?",
-      criterios: [
-        "Describí el conjunto de documentos reales o difíciles con los que probé ambas opciones",
-        "Indiqué qué métrica observé (calidad del texto extraído, relevancia en la búsqueda o tiempo por página)",
-      ],
     },
     {
       categoria: "5 · Colaboración de 5 usuarios",
       enunciado:
         "¿Cómo veían los 5 usuarios los cambios en tarjetas y etiquetas, y qué pasa si dos editan la misma tarjeta a la vez?",
-      criterios: [
-        "Expliqué el mecanismo de actualización (WebSockets, SSE o polling) sin adivinar",
-        "Expliqué qué ocurre ante escritura simultánea (último en escribir, bloqueo optimista o conflicto)",
-      ],
     },
     {
       categoria: "Reserva · Escala e índices pgvector",
       enunciado:
         "Si pasas de miles a un millón de fragmentos en PostgreSQL, ¿qué operador usas para distancia coseno y qué índice elegirías entre HNSW e IVFFlat?",
-      criterios: [
-        "Distinguí distancia coseno vs. similitud coseno y el operador `<=>` de pgvector",
-        "Comparé memoria y velocidad de consulta/construcción entre HNSW e IVFFlat",
-      ],
     },
   ]}
 />
@@ -123,6 +99,7 @@ Dibuja el flujo completo con cajas y flechas, desde que llega el PDF escaneado h
 <ReporteEntrega
   claseId="proyecto-01"
   tituloClase="Proyecto 01 · Defensa del buscador semántico"
+  pedirCodigo={false}
   ejercicios={[
     { id: "p01-pitch", nombre: "Parte A · Pitch escrito", metaMinutos: 10 },
     {

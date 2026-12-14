@@ -32,7 +32,7 @@ Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: *
 
 ## Parte B · Repreguntas (20 min)
 
-Practica primero en modo entrevistador real (una repregunta oculta a la vez, 4 minutos y autograbación local para revisar tu claridad) antes de redactar tus respuestas:
+Responde en modo entrevistador real (una repregunta oculta a la vez, 4 minutos, audio guardado por pregunta y transcripción automática) para enviarme tus respuestas en el chat y que yo las evalúe sin autocalificación tuya:
 
 <SimuladorEntrevista
   proyectoId="proyecto-02"
@@ -42,55 +42,31 @@ Practica primero en modo entrevistador real (una repregunta oculta a la vez, 4 m
       categoria: "1 · Patrón Outbox e idempotencia",
       enunciado:
         "¿Por qué el celular escribe en un outbox de Supabase y relay_svc lo pasa a RabbitMQ en vez de publicar directo al broker? ¿Qué pasa si relay_svc se cae justo después de publicar en RabbitMQ pero antes de marcar el evento?",
-      criterios: [
-        "Expliqué por qué exponer RabbitMQ directo a móviles en redes inestables rompe seguridad y disponibilidad cuando la PC se apaga",
-        "Expliqué entrega at-least-once y cómo ingesta_svc evita duplicados por id único del sobre CloudEvents",
-      ],
     },
     {
       categoria: "2 · Eventos tardíos y fuera de orden",
       enunciado:
         "En celulares sin señal los eventos llegan horas o días después. ¿Cómo manejaste que riesgo.confirmado («fui yo») llegue antes que riesgo.evaluado y por qué el juicio diario evalúa «anteayer»?",
-      criterios: [
-        "Separé timestamp de ocurrencia en el dispositivo vs. timestamp de ingesta en servidor",
-        "Expliqué la ventana de espera («anteayer») y el barrido retroactivo de hasta 30 días si la PC estuvo apagada",
-      ],
     },
     {
       categoria: "3 · Paridad Python ↔ Kotlin",
       enunciado:
         "El motor de política está en Python (adaptacion_svc) pero la decisión en vivo corre en Kotlin (PoliticaProteccion.kt). ¿Cómo garantizaste que ambos decidan idéntico sin duplicar bugs?",
-      criterios: [
-        "Expliqué el contrato de pruebas compartidas con los 42 vectores de politica_vectores.json",
-        "Mencioné cómo CI valida ambas implementaciones contra ese mismo archivo",
-      ],
     },
     {
       categoria: "4 · Inferencia ONNX en dispositivo",
       enunciado:
         "¿Por qué entrenas por lotes en PC pero corres inferencia ONNX en el celular? ¿Qué valida registro_svc antes de publicar un modelo nuevo?",
-      criterios: [
-        "Justifiqué latencia cero y funcionamiento offline ante un robo en calle (incluso en modo avión)",
-        "Mencioné validación de JSON Schema, verificación de integridad sha256 y borrado de artefactos ante retiro del estudio",
-      ],
     },
     {
       categoria: "5 · Privacidad, RLS y tests SQL",
       enunciado:
         "¿Cómo protegiste ubicación y datos demográficos en Supabase y cómo corren tus pruebas SQL automatizadas sin ensuciar la base?",
-      criterios: [
-        "Mencioné truncamiento de coordenadas, separación de tablas con RLS estricto por usuario",
-        "Expliqué transacciones de prueba cerradas con ROLLBACK en supabase/",
-      ],
     },
     {
       categoria: "Reserva · Prevención de data leakage y LISTEN/NOTIFY",
       enunciado:
         "¿Por qué combinaste LISTEN/NOTIFY con barrido periódico en relay_svc y cómo evitas data leakage entre paradas_svc y el entrenamiento ML?",
-      criterios: [
-        "Expliqué que LISTEN/NOTIFY da baja latencia pero el barrido recupera lo perdido durante desconexiones",
-        "Expliqué la partición temporal estricta (16/7/7) al recalcular paradas en entrenamiento",
-      ],
     },
   ]}
 />
@@ -125,6 +101,7 @@ Dibuja el flujo completo de punta a punta: celular (Flutter/Kotlin + ONNX + laun
 <ReporteEntrega
   claseId="proyecto-02"
   tituloClase="Proyecto 02 · Defensa de ContextApp"
+  pedirCodigo={false}
   ejercicios={[
     { id: "p02-pitch", nombre: "Parte A · Pitch escrito", metaMinutos: 10 },
     {

@@ -1,14 +1,16 @@
 ---
 /**
- * Simulador interactivo de entrevista técnica a ciegas con grabadora de voz 100% local.
- * - Oculta las repreguntas y las lanza de una en una (en orden o al azar) con cronómetro.
- * - Permite grabar la respuesta hablada en la memoria del navegador (MediaRecorder, 0 servidores, 0 IA)
- *   para escucharse y detectar muletillas o vacíos, seguido de una rúbrica STAR / Arquitectura.
+ * Simulador de entrevista técnica a ciegas SIN autocalificación.
+ * - Oculta las repreguntas y las lanza de una en una (en orden o al azar) con reloj de 4 min.
+ * - Graba tu voz localmente y la guarda por pregunta en IndexedDB (no se pierde al pasar a la siguiente),
+ *   mientras transcribe automáticamente lo que dices con Web Speech API (es-PE).
+ * - Genera y sincroniza todas tus respuestas para que el entrevistador te evalúe en el chat
+ *   (junto con los archivos .webm descargables si deseas que escuche tu grabación).
  */
 export interface RepreguntaEntrevista {
   categoria: string;
   enunciado: string;
-  criterios: string[];
+  criterios?: string[];
 }
 
 interface Props {
@@ -18,7 +20,11 @@ interface Props {
 }
 
 const { proyectoId, minutosPorPregunta = 4, preguntas } = Astro.props;
-const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
+const payload = JSON.stringify({
+  proyectoId,
+  minutosPorPregunta,
+  preguntas: preguntas.map((p) => ({ categoria: p.categoria, enunciado: p.enunciado })),
+});
 ---
 
 <div class="rd-sim not-content" data-sim data-payload={payload}>
@@ -41,16 +47,16 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
         </svg>
       </span>
       <div>
-        <span class="rd-sim-kicker">Modo entrevistador en vivo (sin notas)</span>
+        <span class="rd-sim-kicker">Modo entrevistador real · Sin autoevaluación</span>
         <strong class="rd-sim-title">
-          Simulador a ciegas · {minutosPorPregunta} min por repregunta + autograbación local
+          {minutosPorPregunta} min por repregunta · Grabación guardada + transcripción automática
         </strong>
       </div>
     </div>
 
     <div class="rd-sim-launch">
       <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-next>
-        Sacar repregunta en orden
+        Siguiente repregunta
       </button>
       <button type="button" class="rd-sim-btn" data-sim-random>
         Al azar
@@ -58,9 +64,13 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     </div>
   </div>
 
+  <!-- Navegador de repreguntas grabadas (solo revela las que ya abriste o grabaste) -->
+  <div class="rd-sim-slots" data-sim-slots aria-label="Estado de repreguntas"></div>
+
   <div class="rd-sim-idle" data-sim-idle>
-    Pulsa <strong>Sacar repregunta</strong> cuando estés listo para responder en voz alta sin mirar
-    apuntes. Tu grabación nunca sale de este navegador.
+    Pulsa <strong>Siguiente repregunta</strong> para destapar una pregunta a ciegas. Al grabar tu
+    voz, se transcribe sola y tu audio queda guardado por pregunta para enviárselo al entrevistador
+    en el chat (cero rúbricas que te adelanten la respuesta).
   </div>
 
   <div class="rd-sim-stage" data-sim-stage hidden>
@@ -71,7 +81,7 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
 
     <p class="rd-sim-enunciado" data-sim-enunciado></p>
 
-    <!-- Cronómetro de la repregunta + Grabadora local -->
+    <!-- Reloj + Grabadora persistente por pregunta -->
     <div class="rd-sim-hud">
       <div class="rd-sim-timer-box">
         <span class="rd-sim-time" data-sim-time>
@@ -85,11 +95,29 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
       <div class="rd-sim-audio-box">
         <button type="button" class="rd-sim-btn rd-sim-btn-rec" data-sim-rec>
           <span class="rd-rec-dot" aria-hidden="true"></span>
-          <span data-sim-rec-label>Grabar mi voz (local)</span>
+          <span data-sim-rec-label>Grabar y transcribir voz</span>
         </button>
         <audio class="rd-sim-player" controls data-sim-player hidden></audio>
+        <a class="rd-sim-btn rd-sim-download" data-sim-download hidden download="respuesta.webm">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" x2="12" y1="15" y2="3"></line>
+          </svg>
+          Descargar audio
+        </a>
         <button type="button" class="rd-sim-btn" data-sim-discard hidden>
-          Descartar audio
+          Borrar esta toma
         </button>
       </div>
     </div>
@@ -100,30 +128,142 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
       <div class="rd-sim-bar-fill" data-sim-bar style="transform: scaleX(1)"></div>
     </div>
 
-    <!-- Rúbrica de autoevaluación (se despliega tras responder) -->
-    <div class="rd-sim-rubrica-wrap">
-      <button type="button" class="rd-sim-btn" data-sim-toggle-rubrica>
-        Terminé de hablar · abrir rúbrica de verificación
-      </button>
-
-      <div class="rd-sim-rubrica" data-sim-rubrica hidden>
-        <span class="rd-sim-rubrica-title">
-          Escucha tu audio (o repasa lo dicho) y marca qué cubriste con claridad:
+    <!-- Transcripción capturada automáticamente para que la revise el entrevistador -->
+    <div class="rd-sim-trans-box">
+      <div class="rd-sim-trans-head">
+        <span class="rd-sim-trans-title">Transcripción capturada para el entrevistador</span>
+        <span class="rd-sim-trans-status" data-sim-trans-status>
+          Lista para grabar
         </span>
-        <ul class="rd-sim-checks" data-sim-criterios></ul>
       </div>
+      <textarea
+        class="rd-sim-trans-input"
+        rows="4"
+        spellcheck="false"
+        placeholder="Se llenará automáticamente mientras hablas al micrófono. Si algún término técnico como pgvector, ONNX o Tesseract se transcribió distinto, puedes corregirlo aquí…"
+        data-sim-trans-input
+      ></textarea>
     </div>
+  </div>
+
+  <!-- Pie del simulador: exportar todas las respuestas orales para evaluación en el chat -->
+  <div class="rd-sim-footer">
+    <span class="rd-sim-summary" data-sim-summary>
+      0 repreguntas registradas aún
+    </span>
+    <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-copy-all>
+      Copiar mis respuestas orales para evaluación en el chat
+    </button>
   </div>
 </div>
 
 <script>
-  import type { RepreguntaEntrevista } from "./SimuladorEntrevista.astro";
-  import { sonarEfecto } from "../scripts/gamificacion";
+  import {
+    fechaLocalISO,
+    guardarRespuestaSimulador,
+    leerRespuestasSimulador,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
+  interface PreguntaLimpia {
+    categoria: string;
+    enunciado: string;
+  }
 
   interface SimPayload {
     proyectoId: string;
     minutosPorPregunta: number;
-    preguntas: RepreguntaEntrevista[];
+    preguntas: PreguntaLimpia[];
+  }
+
+  // Tipos mínimos para Web Speech API en navegadores Chromium/WebKit
+  interface SpeechRecognitionAlternativeLike {
+    transcript: string;
+  }
+  interface SpeechRecognitionResultLike {
+    isFinal: boolean;
+    0: SpeechRecognitionAlternativeLike;
+  }
+  interface SpeechRecognitionEventLike extends Event {
+    resultIndex: number;
+    results: ArrayLike<SpeechRecognitionResultLike>;
+  }
+  interface SpeechRecognitionLike extends EventTarget {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    onresult: ((ev: SpeechRecognitionEventLike) => void) | null;
+    onerror: ((ev: { error?: string }) => void) | null;
+    onend: (() => void) | null;
+    start(): void;
+    stop(): void;
+  }
+
+  const DB_NAME = "roadmap-dev-voz";
+  const STORE_NAME = "audios";
+
+  function abrirDB(): Promise<IDBDatabase> {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB no disponible"));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function guardarAudioIDB(clave: string, blob: Blob): Promise<void> {
+    try {
+      const db = await abrirDB();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(blob, clave);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch {
+      // Fallback silencioso si el navegador restringe IndexedDB en modo privado
+    }
+  }
+
+  async function leerAudioIDB(clave: string): Promise<Blob | null> {
+    try {
+      const db = await abrirDB();
+      const blob = await new Promise<Blob | null>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const r = tx.objectStore(STORE_NAME).get(clave);
+        r.onsuccess = () => resolve((r.result as Blob | undefined) ?? null);
+        r.onerror = () => reject(r.error);
+      });
+      db.close();
+      return blob;
+    } catch {
+      return null;
+    }
+  }
+
+  async function borrarAudioIDB(clave: string): Promise<void> {
+    try {
+      const db = await abrirDB();
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(clave);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch {
+      // Ignorar
+    }
   }
 
   function fmtReloj(seg: number): string {
@@ -150,6 +290,7 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
 
     const btnNext = root.querySelector<HTMLButtonElement>("[data-sim-next]")!;
     const btnRandom = root.querySelector<HTMLButtonElement>("[data-sim-random]")!;
+    const slotsBox = root.querySelector<HTMLDivElement>("[data-sim-slots]")!;
     const idleBox = root.querySelector<HTMLDivElement>("[data-sim-idle]")!;
     const stageBox = root.querySelector<HTMLDivElement>("[data-sim-stage]")!;
     const catEl = root.querySelector<HTMLSpanElement>("[data-sim-cat]")!;
@@ -162,26 +303,68 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     const btnRec = root.querySelector<HTMLButtonElement>("[data-sim-rec]")!;
     const recLabel = root.querySelector<HTMLSpanElement>("[data-sim-rec-label]")!;
     const player = root.querySelector<HTMLAudioElement>("[data-sim-player]")!;
+    const linkDownload = root.querySelector<HTMLAnchorElement>("[data-sim-download]")!;
     const btnDiscard = root.querySelector<HTMLButtonElement>("[data-sim-discard]")!;
     const micMsg = root.querySelector<HTMLParagraphElement>("[data-sim-mic-msg]")!;
 
-    const btnRubrica = root.querySelector<HTMLButtonElement>("[data-sim-toggle-rubrica]")!;
-    const rubricaBox = root.querySelector<HTMLDivElement>("[data-sim-rubrica]")!;
-    const criteriosList = root.querySelector<HTMLUListElement>("[data-sim-criterios]")!;
+    const transStatus = root.querySelector<HTMLSpanElement>("[data-sim-trans-status]")!;
+    const transInput = root.querySelector<HTMLTextAreaElement>("[data-sim-trans-input]")!;
+    const summaryEl = root.querySelector<HTMLSpanElement>("[data-sim-summary]")!;
+    const btnCopyAll = root.querySelector<HTMLButtonElement>("[data-sim-copy-all]")!;
 
-    let idxOrden = -1;
+    let idxActual = -1;
+    const visitadas = new Set<number>();
     let corriendo = false;
     let acumuladoMs = 0;
     let inicioMs = 0;
     let timerId: number | undefined;
     let avisado = false;
+    let tieneAudioActual = false;
 
+    let grabandoVoz = false;
     let mediaRecorder: MediaRecorder | null = null;
     let mediaStream: MediaStream | null = null;
     let audioChunks: BlobPart[] = [];
     let audioUrlActual: string | null = null;
+    let recognition: SpeechRecognitionLike | null = null;
+    let textoBaseAntesDeGrabar = "";
+    let textoFinalAcumulado = "";
 
-    function liberarMicrofono() {
+    function claveAudio(idx: number): string {
+      return `${cfg!.proyectoId}:q${idx}`;
+    }
+
+    function segundosUsadosActuales(): number {
+      const transMs = acumuladoMs + (corriendo ? Date.now() - inicioMs : 0);
+      return Math.max(0, Math.floor(transMs / 1000));
+    }
+
+    function persistirPreguntaActual() {
+      if (!cfg || idxActual < 0) return;
+      const q = cfg.preguntas[idxActual];
+      guardarRespuestaSimulador(cfg.proyectoId, {
+        indice: idxActual,
+        categoria: q.categoria,
+        enunciado: q.enunciado,
+        transcripcion: transInput.value.trim(),
+        segundosUsados: segundosUsadosActuales(),
+        tieneAudio: tieneAudioActual,
+        actualizadoEn: fechaLocalISO(),
+      });
+      pintarSlotsYResumen();
+    }
+
+    function detenerCapturaEnCurso() {
+      grabandoVoz = false;
+      if (recognition) {
+        try {
+          recognition.onend = null;
+          recognition.stop();
+        } catch {
+          // Ignorar
+        }
+        recognition = null;
+      }
       if (mediaRecorder && mediaRecorder.state !== "inactive") {
         try {
           mediaRecorder.stop();
@@ -194,19 +377,67 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
         mediaStream = null;
       }
       btnRec.classList.remove("grabando");
-      recLabel.textContent = "Grabar mi voz (local)";
     }
 
-    function limpiarAudioPrevio() {
-      liberarMicrofono();
+    function revocarUrlAudioVista() {
       if (audioUrlActual) {
         URL.revokeObjectURL(audioUrlActual);
         audioUrlActual = null;
       }
-      player.removeAttribute("src");
-      player.hidden = true;
-      btnDiscard.hidden = true;
-      micMsg.hidden = true;
+    }
+
+    function mostrarBlobEnReproductor(blob: Blob, idx: number) {
+      revocarUrlAudioVista();
+      audioUrlActual = URL.createObjectURL(blob);
+      player.src = audioUrlActual;
+      player.hidden = false;
+      const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+      linkDownload.href = audioUrlActual;
+      linkDownload.download = `${cfg!.proyectoId}-repregunta-${idx + 1}.${ext}`;
+      linkDownload.hidden = false;
+      btnDiscard.hidden = false;
+      recLabel.textContent = "Regrabar respuesta";
+      tieneAudioActual = true;
+    }
+
+    function pintarSlotsYResumen() {
+      if (!cfg) return;
+      const guardadas = leerRespuestasSimulador(cfg.proyectoId);
+      const mapa = new Map(guardadas.map((g) => [g.indice, g]));
+      guardadas.forEach((g) => visitadas.add(g.indice));
+
+      const respondidas = guardadas.filter((g) => g.transcripcion.length > 0 || g.tieneAudio);
+      summaryEl.textContent =
+        respondidas.length === 0
+          ? "0 repreguntas registradas aún (se integran solas en tu Reporte de Entrega)"
+          : `${respondidas.length} / ${cfg.preguntas.length} repreguntas registradas para revisión del entrevistador`;
+
+      slotsBox.innerHTML = "";
+      cfg.preguntas.forEach((_p, i) => {
+        const reg = mapa.get(i);
+        const lista = Boolean(reg && (reg.transcripcion.length > 0 || reg.tieneAudio));
+        const abierta = visitadas.has(i);
+
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "rd-sim-slot";
+        if (i === idxActual) chip.classList.add("activa");
+        if (lista) chip.classList.add("lista");
+
+        chip.textContent = lista
+          ? `P${i + 1} · Grabada`
+          : abierta
+            ? `P${i + 1} · Abierta`
+            : `P${i + 1} · Oculta`;
+        chip.title = abierta
+          ? cfg!.preguntas[i].categoria
+          : "Repregunta aún oculta (clic para destaparla)";
+
+        chip.addEventListener("click", () => {
+          void abrirPregunta(i);
+        });
+        slotsBox.appendChild(chip);
+      });
     }
 
     function actualizarReloj() {
@@ -221,63 +452,154 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
       }
     }
 
-    function mostrarPregunta(idx: number) {
+    async function abrirPregunta(idx: number) {
       if (!cfg) return;
-      const q = cfg.preguntas[idx];
-      limpiarAudioPrevio();
+      if (idxActual >= 0) {
+        if (corriendo) {
+          acumuladoMs += Date.now() - inicioMs;
+          corriendo = false;
+        }
+        detenerCapturaEnCurso();
+        persistirPreguntaActual();
+      }
+
       window.clearInterval(timerId);
+      revocarUrlAudioVista();
+
+      idxActual = idx;
+      visitadas.add(idx);
+      const q = cfg.preguntas[idx];
+      const existentes = leerRespuestasSimulador(cfg.proyectoId);
+      const previo = existentes.find((r) => r.indice === idx);
 
       idleBox.hidden = true;
       stageBox.hidden = false;
-      rubricaBox.hidden = true;
+      micMsg.hidden = true;
 
       catEl.textContent = q.categoria;
       progEl.textContent = `Pregunta ${idx + 1} de ${cfg.preguntas.length}`;
       enunciadoEl.textContent = q.enunciado;
+      transInput.value = previo?.transcripcion ?? "";
 
-      criteriosList.innerHTML = "";
-      const baseRubrica = [
-        "Respondí directo al punto antes de extenderme en detalles secundarios",
-        "Mencioné mi decisión técnica concreta y su trade-off (qué gané y qué sacrifiqué)",
-        ...q.criterios,
-      ];
-      baseRubrica.forEach((c) => {
-        const li = document.createElement("li");
-        const label = document.createElement("label");
-        label.className = "rd-sim-check-label";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        const span = document.createElement("span");
-        span.textContent = c;
-        label.append(cb, span);
-        li.appendChild(label);
-        criteriosList.appendChild(li);
-      });
+      const blobGuardado = await leerAudioIDB(claveAudio(idx));
+      if (blobGuardado) {
+        mostrarBlobEnReproductor(blobGuardado, idx);
+        transStatus.textContent = "Audio y transcripción guardados";
+      } else {
+        player.removeAttribute("src");
+        player.hidden = true;
+        linkDownload.hidden = true;
+        btnDiscard.hidden = true;
+        recLabel.textContent = "Grabar y transcribir voz";
+        tieneAudioActual = false;
+        transStatus.textContent = previo?.transcripcion
+          ? "Transcripción guardada"
+          : "Lista para grabar";
+      }
 
-      acumuladoMs = 0;
-      inicioMs = Date.now();
-      corriendo = true;
-      avisado = false;
-      btnPause.textContent = "Pausar reloj";
-      actualizarReloj();
-      timerId = window.setInterval(actualizarReloj, 250);
+      acumuladoMs = (previo?.segundosUsados ?? 0) * 1000;
+      avisado = acumuladoMs >= durSeg * 1000;
+
+      if (blobGuardado || (previo && previo.transcripcion.length > 0)) {
+        corriendo = false;
+        btnPause.textContent = "Reanudar reloj";
+        actualizarReloj();
+      } else {
+        inicioMs = Date.now();
+        corriendo = true;
+        btnPause.textContent = "Pausar reloj";
+        actualizarReloj();
+        timerId = window.setInterval(actualizarReloj, 250);
+      }
+
+      pintarSlotsYResumen();
       sonarEfecto("reto");
+    }
+
+    function iniciarReconocimientoVoz() {
+      const W = window as unknown as {
+        SpeechRecognition?: new () => SpeechRecognitionLike;
+        webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+      };
+      const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+      if (!Ctor) {
+        transStatus.textContent =
+          "Grabando audio (tu navegador no tiene dictado automático; descarga el .webm o escribe ideas clave)";
+        return;
+      }
+
+      textoBaseAntesDeGrabar = transInput.value.trim();
+      textoFinalAcumulado = "";
+
+      const instanciar = () => {
+        if (!grabandoVoz) return;
+        const rec = new Ctor();
+        rec.lang = "es-PE";
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        rec.onresult = (ev: SpeechRecognitionEventLike) => {
+          let interino = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            const frag = res[0]?.transcript ?? "";
+            if (res.isFinal) {
+              textoFinalAcumulado = `${textoFinalAcumulado} ${frag}`.trim();
+            } else {
+              interino += frag;
+            }
+          }
+          const partes = [textoBaseAntesDeGrabar, textoFinalAcumulado, interino.trim()].filter(
+            Boolean,
+          );
+          transInput.value = partes.join(" ");
+        };
+
+        rec.onerror = (ev) => {
+          if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+            transStatus.textContent = "Grabando audio (dictado bloqueado por navegador)";
+          }
+        };
+
+        rec.onend = () => {
+          if (grabandoVoz) {
+            try {
+              rec.start();
+            } catch {
+              // Ignorar si ya reinició
+            }
+          }
+        };
+
+        recognition = rec;
+        try {
+          rec.start();
+          transStatus.textContent = "Escuchando y transcribiendo en vivo…";
+        } catch {
+          transStatus.textContent = "Grabando audio local…";
+        }
+      };
+
+      instanciar();
     }
 
     btnNext.addEventListener("click", () => {
       if (!cfg) return;
-      idxOrden = (idxOrden + 1) % cfg.preguntas.length;
-      mostrarPregunta(idxOrden);
+      const sig = (idxActual + 1) % cfg.preguntas.length;
+      void abrirPregunta(sig);
     });
 
     btnRandom.addEventListener("click", () => {
       if (!cfg) return;
-      let nuevo = Math.floor(Math.random() * cfg.preguntas.length);
-      if (cfg.preguntas.length > 1 && nuevo === idxOrden) {
-        nuevo = (nuevo + 1) % cfg.preguntas.length;
-      }
-      idxOrden = nuevo;
-      mostrarPregunta(nuevo);
+      const pendientes = cfg.preguntas
+        .map((_, i) => i)
+        .filter((i) => !visitadas.has(i) && i !== idxActual);
+      const pool =
+        pendientes.length > 0
+          ? pendientes
+          : cfg.preguntas.map((_, i) => i).filter((i) => i !== idxActual);
+      const elegido = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : 0;
+      void abrirPregunta(elegido);
     });
 
     btnPause.addEventListener("click", () => {
@@ -287,6 +609,7 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
         window.clearInterval(timerId);
         btnPause.textContent = "Reanudar reloj";
         actualizarReloj();
+        persistirPreguntaActual();
       } else {
         inicioMs = Date.now();
         corriendo = true;
@@ -296,20 +619,20 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     });
 
     btnRec.addEventListener("click", async () => {
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        mediaRecorder.stop();
+      if (grabandoVoz && mediaRecorder && mediaRecorder.state === "recording") {
+        detenerCapturaEnCurso();
         return;
       }
 
       if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") {
         micMsg.hidden = false;
         micMsg.textContent =
-          "Tu navegador no soporta grabación local de audio. Practica en voz alta usando el cronómetro y la rúbrica.";
+          "Tu navegador no soporta grabación de micrófono. Escribe tu respuesta oral en la caja de abajo para evaluación.";
         return;
       }
 
       try {
-        limpiarAudioPrevio();
+        const idxGrabado = idxActual;
         mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         audioChunks = [];
         mediaRecorder = new MediaRecorder(mediaStream);
@@ -318,51 +641,143 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
           if (e.data.size > 0) audioChunks.push(e.data);
         });
 
-        mediaRecorder.addEventListener("stop", () => {
+        mediaRecorder.addEventListener("stop", async () => {
+          grabandoVoz = false;
+          if (recognition) {
+            try {
+              recognition.onend = null;
+              recognition.stop();
+            } catch {
+              // Ignorar
+            }
+            recognition = null;
+          }
           if (mediaStream) {
             mediaStream.getTracks().forEach((t) => t.stop());
             mediaStream = null;
           }
           btnRec.classList.remove("grabando");
-          recLabel.textContent = "Regrabar voz";
-          if (audioChunks.length > 0) {
-            const blob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || "audio/webm" });
-            audioUrlActual = URL.createObjectURL(blob);
-            player.src = audioUrlActual;
-            player.hidden = false;
-            btnDiscard.hidden = false;
+
+          if (corriendo) {
+            acumuladoMs += Date.now() - inicioMs;
+            corriendo = false;
+            window.clearInterval(timerId);
+            btnPause.textContent = "Reanudar reloj";
+            actualizarReloj();
+          }
+
+          if (audioChunks.length > 0 && idxGrabado >= 0) {
+            const blob = new Blob(audioChunks, {
+              type: mediaRecorder?.mimeType || "audio/webm",
+            });
+            await guardarAudioIDB(claveAudio(idxGrabado), blob);
+            if (idxActual === idxGrabado) {
+              mostrarBlobEnReproductor(blob, idxGrabado);
+              transStatus.textContent = "Audio guardado en este dispositivo + transcripción lista";
+              persistirPreguntaActual();
+            }
           }
         });
+
+        grabandoVoz = true;
+        if (!corriendo) {
+          inicioMs = Date.now();
+          corriendo = true;
+          btnPause.textContent = "Pausar reloj";
+          timerId = window.setInterval(actualizarReloj, 250);
+        }
 
         mediaRecorder.start();
         btnRec.classList.add("grabando");
         recLabel.textContent = "Detener grabación";
         micMsg.hidden = true;
+        iniciarReconocimientoVoz();
       } catch {
         micMsg.hidden = false;
         micMsg.textContent =
-          "Permiso de micrófono no concedido. Puedes responder en voz alta igualmente con el reloj.";
+          "Permiso de micrófono no concedido. Activa el micrófono en el navegador para grabar y transcribir.";
       }
     });
 
-    btnDiscard.addEventListener("click", () => {
-      limpiarAudioPrevio();
+    btnDiscard.addEventListener("click", async () => {
+      if (idxActual < 0) return;
+      detenerCapturaEnCurso();
+      await borrarAudioIDB(claveAudio(idxActual));
+      revocarUrlAudioVista();
+      player.removeAttribute("src");
+      player.hidden = true;
+      linkDownload.hidden = true;
+      btnDiscard.hidden = true;
+      tieneAudioActual = false;
+      transInput.value = "";
+      recLabel.textContent = "Grabar y transcribir voz";
+      transStatus.textContent = "Toma descartada";
+      persistirPreguntaActual();
       sonarEfecto("pop");
     });
 
-    btnRubrica.addEventListener("click", () => {
-      if (corriendo) {
-        acumuladoMs += Date.now() - inicioMs;
-        corriendo = false;
-        window.clearInterval(timerId);
-        btnPause.textContent = "Reanudar reloj";
-      }
-      if (mediaRecorder && mediaRecorder.state === "recording") {
-        mediaRecorder.stop();
-      }
-      rubricaBox.hidden = !rubricaBox.hidden;
-      sonarEfecto("pop");
+    transInput.addEventListener("input", () => {
+      transStatus.textContent = "Transcripción guardada";
+      persistirPreguntaActual();
     });
+
+    btnCopyAll.addEventListener("click", async () => {
+      if (!cfg) return;
+      if (idxActual >= 0) persistirPreguntaActual();
+      const guardadas = leerRespuestasSimulador(cfg.proyectoId);
+      if (guardadas.length === 0) {
+        sonarEfecto("repasar");
+        btnCopyAll.textContent = "Graba al menos una repregunta primero";
+        window.setTimeout(() => {
+          btnCopyAll.textContent = "Copiar mis respuestas orales para evaluación en el chat";
+        }, 2200);
+        return;
+      }
+
+      const bloques = [
+        `### Simulacro oral para evaluación del entrevistador · ${cfg.proyectoId}`,
+        `Evalúa mis respuestas como entrevistador técnico estricto (claridad, precisión técnica, trade-offs, vacíos y puntaje 0–2 por repregunta):`,
+        "",
+        ...guardadas.map((g) => {
+          const m = Math.floor(g.segundosUsados / 60);
+          const s = String(g.segundosUsados % 60).padStart(2, "0");
+          const audioNota = g.tieneAudio ? " · (Audio .webm grabado)" : "";
+          return [
+            `#### ${g.categoria} (${m}m ${s}s${audioNota})`,
+            `**Pregunta:** ${g.enunciado}`,
+            `**Mi respuesta transcrita:**`,
+            g.transcripcion || "_(Audio grabado sin texto transcrito; adjunto archivo .webm)_",
+            "",
+          ].join("\n");
+        }),
+      ];
+
+      try {
+        await navigator.clipboard.writeText(bloques.join("\n"));
+        sonarEfecto("check");
+        btnCopyAll.textContent = "¡Copiado! Pégalo en el chat (y adjunta tus .webm si gustas)";
+        window.setTimeout(() => {
+          btnCopyAll.textContent = "Copiar mis respuestas orales para evaluación en el chat";
+        }, 2800);
+      } catch {
+        btnCopyAll.textContent = "Usa el Reporte de Entrega al final de la página para copiar";
+      }
+    });
+
+    window.addEventListener("roadmap:gamificacion", (ev) => {
+      const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "reset") {
+        detenerCapturaEnCurso();
+        revocarUrlAudioVista();
+        idxActual = -1;
+        visitadas.clear();
+        stageBox.hidden = true;
+        idleBox.hidden = false;
+        pintarSlotsYResumen();
+      }
+    });
+
+    pintarSlotsYResumen();
   });
 </script>
 
@@ -424,6 +839,36 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
+  }
+
+  .rd-sim-slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    background: var(--rd-surface);
+  }
+  .rd-sim-slots :global(.rd-sim-slot) {
+    cursor: pointer;
+    min-height: 2.25rem;
+    padding: 0.25rem 0.65rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: 999px;
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-sim-slots :global(.rd-sim-slot.activa) {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+  .rd-sim-slots :global(.rd-sim-slot.lista) {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
   }
 
   .rd-sim-idle {
@@ -508,6 +953,7 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     padding: 0.4rem 0.85rem;
     font-size: var(--sl-text-xs);
     font-weight: 600;
+    text-decoration: none;
     border-radius: var(--rd-radius-sm);
     border: 1px solid var(--rd-border);
     background: var(--rd-surface);
@@ -531,6 +977,12 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     color: #ffffff;
   }
 
+  .rd-sim-download {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+
   .rd-rec-dot {
     width: 0.55rem;
     height: 0.55rem;
@@ -545,7 +997,7 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
 
   .rd-sim-player {
     height: 2.4rem;
-    max-width: 15rem;
+    max-width: 14rem;
   }
 
   .rd-sim-mic-msg {
@@ -569,48 +1021,61 @@ const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
     transition: transform 250ms linear;
   }
 
-  .rd-sim-rubrica-wrap {
+  .rd-sim-trans-box {
     display: flex;
     flex-direction: column;
-    gap: 0.65rem;
-  }
-
-  .rd-sim-rubrica {
-    padding: 0.75rem 0.9rem;
+    gap: 0.4rem;
+    padding: 0.7rem 0.85rem;
     border-radius: var(--rd-radius-md);
-    border: 1px solid var(--rd-border-strong);
-    background: var(--sl-color-accent-low);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
   }
 
-  .rd-sim-rubrica-title {
-    display: block;
+  .rd-sim-trans-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-sim-trans-title {
     font-size: var(--sl-text-xs);
     font-weight: 700;
     color: var(--sl-color-white);
-    margin-bottom: 0.5rem;
   }
 
-  .rd-sim-checks {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+  .rd-sim-trans-status {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-accent-high);
   }
-  .rd-sim-checks :global(.rd-sim-check-label) {
+
+  .rd-sim-trans-input {
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .rd-sim-footer {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
-    min-height: 2.4rem;
-    cursor: pointer;
-    font-size: var(--sl-text-xs);
-    color: var(--sl-color-gray-1);
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    background: var(--rd-surface-elevated);
+    border-top: 1px solid var(--sl-color-hairline);
   }
-  .rd-sim-checks :global(input[type="checkbox"]) {
-    width: 1.15rem;
-    height: 1.15rem;
-    accent-color: var(--rd-emerald);
-    flex-shrink: 0;
+
+  .rd-sim-summary {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-2);
   }
 </style>

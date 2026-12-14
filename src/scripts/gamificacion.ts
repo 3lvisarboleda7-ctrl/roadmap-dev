@@ -168,6 +168,13 @@ export function reiniciarProgresoLocal(): void {
     }
   }
   borrar.forEach((k) => localStorage.removeItem(k));
+  try {
+    if (typeof indexedDB !== "undefined") {
+      indexedDB.deleteDatabase("roadmap-dev-voz");
+    }
+  } catch {
+    // Ignorar si IndexedDB no está disponible
+  }
   emitirCambio("reset");
 }
 
@@ -684,4 +691,47 @@ export function leerPuntajeEjercicio(id: string): 0 | 1 | 2 | null {
   if (val === "1") return 1;
   if (val === "2") return 2;
   return null;
+}
+
+export interface RespuestaSimuladorGuardada {
+  indice: number;
+  categoria: string;
+  enunciado: string;
+  transcripcion: string;
+  segundosUsados: number;
+  tieneAudio: boolean;
+  actualizadoEn: string;
+}
+
+export function guardarRespuestaSimulador(
+  proyectoId: string,
+  datos: RespuestaSimuladorGuardada,
+): void {
+  if (!proyectoId) return;
+  const key = `${PREFIX}sim-resp:${proyectoId}:${datos.indice}`;
+  if (!datos.transcripcion.trim() && !datos.tieneAudio && datos.segundosUsados <= 0) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, JSON.stringify(datos));
+  }
+  emitirCambio("simulador");
+}
+
+export function leerRespuestasSimulador(proyectoId: string): RespuestaSimuladorGuardada[] {
+  if (!proyectoId || typeof localStorage === "undefined") return [];
+  const pref = `${PREFIX}sim-resp:${proyectoId}:`;
+  const res: RespuestaSimuladorGuardada[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(pref)) continue;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(k) ?? "null");
+      if (parsed && typeof parsed.indice === "number") {
+        res.push(parsed as RespuestaSimuladorGuardada);
+      }
+    } catch {
+      // Ignorar registro corrupto
+    }
+  }
+  return res.sort((a, b) => a.indice - b.indice);
 }
