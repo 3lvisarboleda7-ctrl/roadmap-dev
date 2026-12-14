@@ -24,3 +24,10 @@ Thumbs.db
 
 # Archivos temporales de verificacion visual de Archify
 *.visual-check.*
+
+# Blindaje contra subida accidental de respaldos personales, audios de voz o soluciones al repo público
+progreso-roadmap-*.json
+*.webm
+*.m4a
+*.ogg
+roadmap-practica/

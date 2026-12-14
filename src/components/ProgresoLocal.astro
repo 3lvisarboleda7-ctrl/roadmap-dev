@@ -978,10 +978,37 @@ const repasosAgendados = clases
       if (msg) msg.textContent = "Respaldo descargado.";
     });
 
+    const PREFIJOS_PERMITIDOS = [
+      "check:",
+      "aprobada:",
+      "fecha:",
+      "total:",
+      "bonos-xp",
+      "sonido-mute",
+      "mascota-dormida",
+      "pista:",
+      "retos-pendientes",
+      "repasos-sabado",
+      "crono:",
+      "puntaje:",
+      "pred:",
+      "pred-txt:",
+      "aws5:",
+      "aws-txt:",
+      "flash:",
+      "sim-resp:",
+      "nota-entrega:",
+      "codigo-entrega:",
+      "tests-entrega:",
+    ];
+
     inputImportar?.addEventListener("change", async () => {
       const archivo = inputImportar.files?.[0];
       if (!archivo) return;
       try {
+        if (archivo.size > 512 * 1024) {
+          throw new Error("Archivo demasiado grande (máximo 512 KB)");
+        }
         const texto = await archivo.text();
         const datos = JSON.parse(texto) as Record<string, unknown>;
         if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
@@ -989,16 +1016,30 @@ const repasosAgendados = clases
         }
         let importados = 0;
         for (const [k, v] of Object.entries(datos)) {
-          if (k.startsWith(PREFIX) && typeof v === "string") {
+          if (
+            k === "__proto__" ||
+            k === "constructor" ||
+            k === "prototype" ||
+            !k.startsWith(PREFIX) ||
+            typeof v !== "string" ||
+            v.length > 100_000
+          ) {
+            continue;
+          }
+          const subClave = k.slice(PREFIX.length);
+          const permitida = PREFIJOS_PERMITIDOS.some(
+            (p) => subClave === p || (p.endsWith(":") && subClave.startsWith(p)),
+          );
+          if (permitida) {
             localStorage.setItem(k, v);
             importados++;
           }
         }
         pintarTodo();
         emitirCambio("import");
-        if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
+        if (msg) msg.textContent = `Avance restaurado (${importados} registros verificados).`;
       } catch {
-        if (msg) msg.textContent = "No se pudo leer el archivo JSON.";
+        if (msg) msg.textContent = "Archivo JSON rechazado por formato o tamaño.";
       } finally {
         inputImportar.value = "";
       }

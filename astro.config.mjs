@@ -16,6 +16,11 @@ export default defineConfig({
   site: `https://${GITHUB_USER}.github.io`,
   base: `/${REPO}`,
   trailingSlash: "always",
+  // Blindaje en desarrollo local: escuchar solo en loopback (127.0.0.1), nunca exponer el puerto 4321 a otras máquinas en la misma red Wi-Fi.
+  server: {
+    host: "127.0.0.1",
+    port: 4321,
+  },
   integrations: [
     // astro-mermaid va antes de Starlight para que los bloques ```mermaid se dibujen como diagramas.
     mermaid({
@@ -62,6 +67,7 @@ export default defineConfig({
         },
         { tag: "link", attrs: { rel: "manifest", href: `${BASE}manifest.webmanifest` } },
         { tag: "meta", attrs: { name: "theme-color", content: "#4f46e5" } },
+        { tag: "meta", attrs: { name: "referrer", content: "strict-origin-when-cross-origin" } },
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${BASE}icons/icon-192.png` } },
         {
           tag: "script",

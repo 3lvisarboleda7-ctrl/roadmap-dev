@@ -18,7 +18,8 @@ interface Props {
 }
 
 const { modo = "normal", ejercicios = [] } = Astro.props;
-const payload = JSON.stringify({ modo, ejercicios });
+// Escapar `<` como `\u003c` impide cualquier ruptura accidental de la etiqueta <script>
+const payload = JSON.stringify({ modo, ejercicios }).replace(/</g, "\\u003c");
 ---
 
 <script type="application/json" data-clawd-pistas set:html={payload} />

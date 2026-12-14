@@ -534,6 +534,19 @@ export function calcularSabadoEtapa(desdeIso = fechaLocalISO(), semanasSabado: 1
   return fechaLocalISO(resultado);
 }
 
+/**
+ * Garantiza que cualquier ruta restaurada desde localStorage o un respaldo JSON
+ * sea exclusivamente una ruta interna relativa del sitio (bloquea javascript:, data: o redirecciones externas).
+ */
+export function sanitizarRutaInterna(href: unknown): string {
+  if (typeof href !== "string") return "/roadmap-dev/";
+  const limpio = href.trim();
+  if (limpio.startsWith("/") && !limpio.startsWith("//") && !/[\u0000-\u001F]/.test(limpio)) {
+    return limpio;
+  }
+  return "/roadmap-dev/";
+}
+
 export function obtenerRepasosSabado(): ItemRepasoSabado[] {
   if (typeof localStorage === "undefined") return [];
   try {
@@ -541,15 +554,20 @@ export function obtenerRepasosSabado(): ItemRepasoSabado[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter(
-      (it): it is ItemRepasoSabado =>
-        it &&
-        typeof it === "object" &&
-        typeof it.id === "string" &&
-        typeof it.titulo === "string" &&
-        (it.etapa === 1 || it.etapa === 2 || it.etapa === 3) &&
-        typeof it.proximoSabado === "string",
-    );
+    return arr
+      .filter(
+        (it): it is ItemRepasoSabado =>
+          it &&
+          typeof it === "object" &&
+          typeof it.id === "string" &&
+          typeof it.titulo === "string" &&
+          (it.etapa === 1 || it.etapa === 2 || it.etapa === 3) &&
+          typeof it.proximoSabado === "string",
+      )
+      .map((it) => ({
+        ...it,
+        href: sanitizarRutaInterna(it.href),
+      }));
   } catch {
     return [];
   }
@@ -579,7 +597,7 @@ export function agendarRepasoSabado(datos: {
   if (existente) {
     existente.titulo = datos.titulo;
     existente.clase = datos.clase;
-    existente.href = datos.href;
+    existente.href = sanitizarRutaInterna(datos.href);
     existente.etapa = 1;
     existente.proximoSabado = proximo;
     existente.dominado = false;
@@ -593,7 +611,7 @@ export function agendarRepasoSabado(datos: {
     id: datos.id,
     titulo: datos.titulo,
     clase: datos.clase,
-    href: datos.href,
+    href: sanitizarRutaInterna(datos.href),
     etapa: 1,
     proximoSabado: proximo,
     dominado: false,
