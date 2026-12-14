@@ -10,7 +10,7 @@ import { Aside } from "@astrojs/starlight/components";
 import BannerMascotaHero from "../../../components/BannerMascotaHero.astro";
 import ProgresoLocal from "../../../components/ProgresoLocal.astro";
 
-Aquí ves tu racha diaria, tu nivel de experiencia, tus indicadores en tiempo real y el registro oficial de correcciones del repositorio.
+Aquí ves tu racha diaria, tu nivel de experiencia, tus indicadores en tiempo real, tu cola interactiva de repasos sabatinos y el registro oficial de correcciones del repositorio.
 
 <BannerMascotaHero compacto={true} />
 
@@ -35,7 +35,7 @@ Marca las casillas de entrega dentro de cada clase para ver subir tus barras y m
       titulo: "Clase 01 · Tipos, variables y scope",
       href: "/fase-1/clase-01/",
       fase: "1 · Lógica y JavaScript puro",
-      total: 7,
+      total: 8,
       estadoRepo: "Pendiente",
     },
     {
@@ -54,11 +54,19 @@ Marca las casillas de entrega dentro de cada clase para ver subir tus barras y m
       total: 3,
       estadoRepo: "Pendiente",
     },
+    {
+      id: "pista-aws",
+      titulo: "Pista Cloud · 7 cursos y mini proyecto AWS",
+      href: "/aws/",
+      fase: "Paralelo · Cloud (AWS)",
+      total: 4,
+      estadoRepo: "Pendiente",
+    },
   ]}
 />
 
 <Aside type="caution">
-  Las casillas se guardan en el navegador (`localStorage`). Descarga un respaldo JSON después de cada sesión para conservarlo o importarlo en tu celular.
+  Las casillas, tiempos, bitácoras AWS y repasos de sábado se guardan en el navegador (`localStorage`). Descarga un respaldo JSON después de cada sesión para conservarlo o importarlo en tu celular.
 </Aside>
 
 ## Registro oficial de correcciones
@@ -67,9 +75,10 @@ Esta tabla vive en el repositorio y se actualiza mediante pull request en cada c
 
 **Regla de repasos (sábados por la mañana):** cada ejercicio con 0 o 1 se repite desde cero tres veces: el primer sábado después de fallarlo, el sábado siguiente y tres sábados después. Si fallas en un repaso, vuelves a empezar por el primero.
 
-| Clase                                                                 | Fase                   | Estado    | Tiempo usado | Nota | Próximo repaso (sábado) |
-| --------------------------------------------------------------------- | ---------------------- | --------- | ------------ | ---- | ----------------------- |
-| [Clase 00 · Diagnóstico](/roadmap-dev/diagnostico/clase-00/)          | 1 · Lógica             | Pendiente |              |      |                         |
-| [Clase 01 · Tipos, variables y scope](/roadmap-dev/fase-1/clase-01/)  | 1 · Lógica             | Pendiente |              |      |                         |
-| [Proyecto 01 · Buscador](/roadmap-dev/entrevistas/proyecto-01/)       | Paralelo · Entrevistas | Pendiente |              |      |                         |
-| [Proyecto 02 · ContextApp](/roadmap-dev/entrevistas/proyecto-02/)     | Paralelo · Entrevistas | Pendiente |              |      |                         |
+| Clase                                                                  | Fase                   | Estado    | Tiempo usado | Nota | Próximo repaso (sábado) |
+| ---------------------------------------------------------------------- | ---------------------- | --------- | ------------ | ---- | ----------------------- |
+| [Clase 00 · Diagnóstico](/roadmap-dev/diagnostico/clase-00/)           | 1 · Lógica             | Pendiente |              |      |                         |
+| [Clase 01 · Tipos, variables y scope](/roadmap-dev/fase-1/clase-01/)   | 1 · Lógica             | Pendiente |              |      |                         |
+| [Proyecto 01 · Buscador](/roadmap-dev/entrevistas/proyecto-01/)        | Paralelo · Entrevistas | Pendiente |              |      |                         |
+| [Proyecto 02 · ContextApp](/roadmap-dev/entrevistas/proyecto-02/)      | Paralelo · Entrevistas | Pendiente |              |      |                         |
+| [Pista Cloud · 7 cursos y mini proyecto](/roadmap-dev/aws/)            | Paralelo · Cloud (AWS) | Pendiente |              |      |                         |

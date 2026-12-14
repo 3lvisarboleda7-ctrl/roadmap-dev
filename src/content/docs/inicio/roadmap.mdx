@@ -1,12 +1,12 @@
 ---
 title: Roadmap
-description: Siete fases en unas 29 semanas, con dos pistas en paralelo.
+description: Siete fases en unas 29 semanas, con Entrevistas y Cloud (AWS) integradas dentro de cada clase.
 sidebar:
   order: 1
 tableOfContents: false
 ---
 
-Son siete fases en unas 29 semanas, a razón de unas 10 horas por semana. Los simulacros de entrevista corren en paralelo durante todo el camino.
+Son siete fases en unas **29 semanas**, a razón de unas **10 horas por semana**. Las pistas de **Entrevistas** y **Cloud (AWS)** no se estudian sueltas: cada clase incluye al final su bloque **Pistas paralelas de esta semana** para que sepas exactamente qué practicar y veas su estado en vivo.
 
 ```mermaid
 flowchart LR
@@ -16,19 +16,21 @@ flowchart LR
     F3 --> F4["Fase 4 · Backend y bases de datos<br/>semanas 16–21"]
     F4 --> F5["Fase 5 · React sin plantillas<br/>semanas 22–25"]
     F5 --> F6["Fase 6 · Integración profesional<br/>semanas 26–29"]
-    E["Paralelo · Entrevistas<br/>todo el camino"] -.-> F6
-    A["Paralelo · Cloud (AWS)<br/>1–2 h por semana"] -.-> F6
+    E["Integrado en cada clase:<br/>Entrevistas (simulacro + defensa)"] -.-> F1
+    E -.-> F6
+    A["Integrado en cada clase:<br/>Cloud AWS (1–2 h/sem)"] -.-> F1
+    A -.-> F6
 ```
 
-| Fase                                 | Semanas                | Temas clave                                                                                                                                                                                                       | Mini proyecto                                                                                                                                                       |
-| ------------------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Lógica y JavaScript puro          | 1–4                    | Tipos, scope, closures, `this`; arrays y objetos; `map`, `filter` y `reduce` implementados a mano; 3 ejercicios de "predice la salida" por clase, en papel                                                        | Calculadora de consola y gestor de notas en terminal (Node, sin librerías). Desde aquí, cada función lleva su test con node:test, el módulo de pruebas que ya trae Node |
-| 2. Estructuras de datos y algoritmos | 5–11                   | Big O, hash maps, two pointers, sliding window, pilas y colas, recursión, ordenamiento, búsqueda binaria, árboles, BFS/DFS                                                                                        | Unos 60 problemas del NeetCode 150, ordenados por patrón y explicados en voz alta                                                                                   |
-| 3. Fundamentos web                   | 12–15                  | HTTP, DOM, eventos, flexbox y grid, `fetch`, promesas, async/await                                                                                                                                                | Maquetar un diseño dado con flexbox y grid; app de tareas vanilla con localStorage; buscador que consume una API pública                                             |
-| 4. Backend y bases de datos          | 16–21                  | Express, REST, middlewares, validación, JWT, hash de contraseñas; SQL a mano con JOINs, GROUP BY, índices y normalización                                                                                         | Un solo proyecto: el **buscador desde cero** con índice invertido, TF-IDF y similitud coseno, expuesto como API REST con auth, validación y tests                    |
-| 5. React sin plantillas              | 22–25                  | Componentes, estado, efectos, formularios, custom hooks, routing                                                                                                                                                  | Antes del proyecto, tres ejercicios cortos: formulario controlado, custom hook useFetch y estado elevado entre componentes. Luego, el frontend de la API de la fase 4 |
-| 6. Integración profesional           | 26–29                  | Git avanzado (ramas, rebase y conflictos; lo básico ya desde la semana 1), TypeScript, testing, Docker o Podman, deploy                                                                                           | Proyecto final: gestor de saldo de tarjetas en versión fullstack web                                                                                                |
-| Paralelo · Entrevistas               | Todo el camino         | Un simulacro por semana con 2 o 3 problemas de patrones ya vistos, mezclados al azar. Además: live coding, teoría, diseño de sistemas básico, defensa de proyectos. Una vez por fase, arreglar un programa roto solo con el depurador | Pitch y repreguntas del buscador semántico                                                                                                                          |
-| Paralelo · Cloud (AWS)               | Desde ya, 1–2 h/semana | Modelo de nube, regiones, IAM, EC2, S3, RDS, Lambda, costos y capa gratuita                                                                                                                                       | Desplegar el proyecto final en AWS (fase 6)                                                                                                                         |
+## Plan maestro unificado (Fases + Pistas paralelas por etapa)
 
-Cada fase tiene su sección en el menú. Las páginas de cada fase se llenan a medida que llegan sus clases.
+| Fase | Semanas | Temas clave y mini proyecto | Paralelo integrado · Entrevistas | Paralelo integrado · Cloud (AWS) |
+| --- | --- | --- | --- | --- |
+| 1. Lógica y JavaScript puro | 1–4 | Tipos, scope, closures, `this`; arrays y objetos; `map`, `filter` y `reduce` a mano; 3 "predice la salida" en papel + `node:test`. **Mini proyecto:** calculadora y gestor de notas en consola | Defensa de [Proyecto 01 · Buscador](/roadmap-dev/entrevistas/proyecto-01/) (sem 1–2) y [Proyecto 02 · ContextApp](/roadmap-dev/entrevistas/proyecto-02/) (sem 3–4) con simulador de voz + 1 depuración sin `console.log` | Cursos 1 al 4 del trabajo (*Networking Basics*, *EC2*, *S3*, *Lambda*) con resumen de 5 líneas sin mirar en [Pista AWS](/roadmap-dev/aws/) |
+| 2. Estructuras de datos y algoritmos | 5–11 | Big O, hash maps, two pointers, sliding window, pilas/colas, recursión, ordenamiento, búsqueda binaria, árboles, BFS/DFS. **Mini proyecto:** ~60 problemas de NeetCode 150 por patrón | Simulacro semanal en papel/voz (2–3 problemas de patrones previos mezclados al azar) + 1 programa roto solo con depurador | Cursos 5 al 7 (*EventBridge*, *SNS*, *SES* en sem 5–6) y *AWS Cloud Practitioner Essentials* en Skill Builder (sem 7–11) |
+| 3. Fundamentos web | 12–15 | HTTP, DOM, eventos, flexbox y grid, `fetch`, promesas, async/await. **Mini proyecto:** maquetación, app de tareas vanilla y buscador sobre API pública | Simulacro semanal (algoritmo + teoría HTTP/Event Loop), defensa de `bot-cee-supabase` y 1 sesión con depurador del navegador | Diseño en papel y construcción en capa gratuita del **Mini proyecto por eventos** (`S3 → EventBridge → Lambda → SNS/SES`) |
+| 4. Backend y bases de datos | 16–21 | Express, REST, middlewares, validación, JWT, hash; SQL a mano con JOINs, GROUP BY, índices y normalización. **Proyecto único:** buscador desde cero (índice invertido, TF-IDF, coseno) como API REST | Simulacro semanal + diseño de sistemas básico (APIs, índices SQL, auth), defensa de `SentinelNutri-HVC` y 1 API rota con depurador | Conexión directa con tu backend: **RDS** como PostgreSQL gestionado, **S3** con URLs prefirmadas para PDFs y permisos **IAM** |
+| 5. React sin plantillas | 22–25 | Componentes, estado, efectos, formularios, custom hooks, routing. **Mini proyecto:** 3 ejercicios previos (`form`, `useFetch`, estado elevado) + frontend del buscador de Fase 4 | Live coding de interfaz React sin plantillas + simulacro semanal de algoritmos + 1 bug de efectos/estado con depurador | Hosting de frontend estático en **S3**, configuración CORS hacia tu API y repaso oral con flashcards cloud |
+| 6. Integración profesional | 26–29 | Git avanzado (ramas, rebase, conflictos; lo básico va desde semana 1), TypeScript, testing, Docker/Podman, deploy. **Proyecto final:** gestor de saldo de tarjetas fullstack web | Simulacros completos de entrevista fullstack (código en vivo + diseño de arquitectura + defensa de proyectos) | **Despliegue real en AWS** con alarma de presupuesto activa: frontend en S3, API en EC2/contenedor y base en RDS |
+
+Cada fase tiene su sección en el menú lateral y las clases van apareciendo una por pull request a medida que avanzas.

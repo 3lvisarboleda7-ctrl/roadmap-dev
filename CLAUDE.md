@@ -61,7 +61,7 @@ roadmap-dev/
 │   │   ├── fase-1/ … fase-6/   ← index.mdx (resumen) + clase-NN.mdx
 │   │   ├── entrevistas/        ← pista paralela: simulacros y proyectos de defensa
 │   │   └── aws/                ← pista paralela cloud
-│   ├── components/             ← Checklist, Cronometro, Mascota, ProgresoLocal, Respuesta
+│   ├── components/             ← Checklist, Cronometro, Respuesta, TrazaEjecucion, MicroQuiz, Calentamiento, MisionParalela, ReporteEntrega, SimuladorEntrevista, BitacoraAWS, Flashcards, Mascota, ProgresoLocal
 │   ├── assets/                 ← logo
 │   └── styles/global.css       ← Tailwind + estilos propios
 ├── public/                     ← favicon e íconos de la PWA
@@ -83,15 +83,16 @@ Qué va dónde:
 Toda clase desde la 01 sigue `templates/clase.mdx`, en este orden:
 
 1. **Introducción:** historia o dato curioso que explique por qué funciona así y por qué lo preguntan en entrevistas. Diagrama Mermaid (por ejemplo, `timeline`) si hay fechas o etapas.
-2. **Calentamiento (10 min):** rehacer desde cero un problema ya resuelto, primero los que tengan repaso pendiente.
+2. **Calentamiento (10 min):** `<Calentamiento />` conectado a la cola de repasos de sábado para rehacer desde cero un problema pendiente (o la sugerencia de la clase si la cola está limpia).
 3. **Antes de empezar:** cómo se trabaja la clase, fuentes libres que usa, carpeta de ejercicios con `node:test` (solo se dan los tests del primer ejercicio propio) y lo de Git si aplica.
 4. **Un bloque por concepto** (`## Bloque N · Concepto`), cada uno con, en este orden:
-   - **Concepto:** una idea por párrafo, diagrama Mermaid cuando ayuda, ejemplo de código comentado, `> **En resumen:**` al final.
-   - **Predice la salida:** fragmento corto para resolver en papel. La respuesta va dentro de `<Respuesta>` (caja plegable), **ejecutada antes con `node`** para que sea exacta, con una o dos líneas de por qué.
-   - **Ejercicios:** primero **fuentes libres** (javascript.info en español, Exercism, Eloquent JavaScript, Codewars) con enlace directo comprobado y tiempo; después los **propios**, con tiempo límite y tests de `node:test`.
+   - **Concepto:** una idea por párrafo, diagrama Mermaid y/o `<TrazaEjecucion />` (visualizador paso a paso de Stack/Heap/Hoisting puramente conceptual, jamás con soluciones de ejercicios), ejemplo de código comentado, `> **En resumen:**` al final.
+   - **Predice la salida:** fragmento corto para resolver en papel. La respuesta va dentro de `<Respuesta id="..." esperado="...">` (con comparador línea por línea sin autocompletado), **ejecutada antes con `node`** para que sea exacta, con una o dos líneas de por qué. Puede ir seguida de un `<MicroQuiz />` conceptual breve.
+   - **Ejercicios:** primero **fuentes libres** (javascript.info en español, Exercism, Eloquent JavaScript, Codewars) con enlace directo comprobado y tiempo; después los **propios**, con `<Cronometro id="..." />` persistente y tests de `node:test`.
 5. **Cierre:** ejercicios que mezclan los conceptos de la clase.
-6. **Entrega:** chat con el nombre de la clase; fotos del papel, una por hoja, con clase, bloque y ejercicio escritos arriba, enviadas en el chat principal con Claude; `<Checklist id="clase-NN">`.
-7. **Corrección:** "Pendiente de tu entrega." hasta que Elvis entregue.
+6. **Pistas paralelas de esta semana:** `<MisionParalela />` integrando dentro de la clase la tarea concreta de **Entrevistas** y el curso/hito de **Cloud (AWS)** de esa semana (con estado sincronizado en vivo desde `localStorage`) para que ninguna pista paralela quede suelta.
+7. **Entrega:** chat con el nombre de la clase; fotos del papel, una por hoja, con clase, bloque y ejercicio escritos arriba, enviadas en el chat principal con Claude; `<Checklist id="clase-NN">` y `<ReporteEntrega />` para copiar tiempos y pistas en un clic.
+8. **Corrección:** "Pendiente de tu entrega." hasta que Elvis entregue, seguido de `<PistasClawd />` con pistas graduadas socráticas (cero código de solución).
 
 La Clase 00 es un diagnóstico: misma forma, pero mide en vez de enseñar, y no lleva diagramas ni respuestas (darían pistas).
 

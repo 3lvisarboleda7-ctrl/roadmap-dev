@@ -6,15 +6,20 @@ sidebar:
 ---
 
 import { Aside } from "@astrojs/starlight/components";
+import Calentamiento from "../../../components/Calentamiento.astro";
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import MicroQuiz from "../../../components/MicroQuiz.astro";
+import MisionParalela from "../../../components/MisionParalela.astro";
 import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
 import Respuesta from "../../../components/Respuesta.astro";
+import TrazaEjecucion from "../../../components/TrazaEjecucion.astro";
 
-Fase 1, semana 1. Unas **5 a 6 horas reales** (4 h 15 min de ejercicios cronometrados más lectura y escritura de tests), sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
+Fase 1, semana 1. Unas **5 a 6 horas reales en la clase** (4 h 15 min de ejercicios cronometrados más lectura y tests), más **~2 horas de tus pistas paralelas integradas al final** para completar las ~8–10 horas de la semana, sin IA y con cronómetro.
 
 <Aside type="tip">
-  **Recomendación para la semana 1:** divide esta clase en **dos sesiones** para mantener el foco alto: **Sesión 1** (Calentamiento, Git y Bloques 1 a 3) y **Sesión 2** (Bloques 4 a 6 y Cierre).
+  **Recomendación para la semana 1:** reparte el trabajo en **tres sesiones**: **Sesión 1** (Calentamiento, Git y Bloques 1 a 3), **Sesión 2** (Bloques 4 a 6 y Cierre) y **Sesión 3** (Pistas paralelas de la semana: defensa del Proyecto 01 y Curso 1 de AWS).
 </Aside>
 
 ## Introducción: un lenguaje hecho en 10 días
@@ -39,15 +44,16 @@ La prisa dejó errores que siguen ahí, porque corregirlos rompería páginas we
 
 ## Calentamiento (10 min)
 
-<Cronometro minutos={10} titulo="Calentamiento" />
-
-Rehaz desde cero, en papel, el ejercicio de la [Clase 00](/roadmap-dev/diagnostico/clase-00/) que más te costó. Si los aprobaste todos, rehaz Paréntesis balanceados.
+<Calentamiento
+  idCrono="c01-calentamiento"
+  sugerencia="Rehaz desde cero, en papel, el ejercicio de la Clase 00 que más te costó. Si los aprobaste todos, rehaz Paréntesis balanceados."
+/>
 
 ## Antes de empezar
 
-La clase va en 6 bloques, uno por concepto. En cada bloque lees el concepto, predices en papel qué imprime su código y lo compruebas con `node`. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final hay un cierre con ejercicios que mezclan varios conceptos.
+La clase va en 6 bloques, uno por concepto. En cada bloque lees el concepto, recorres su traza de memoria, predices en papel qué imprime su código y compruebas tu predicción línea por línea antes de abrir la explicación. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final hay un cierre y tus dos bloques paralelos de la semana.
 
-Lee cada concepto, ejecuta su ejemplo con `node` y cambia algo para ver qué pasa. Si quieres ver las variables paso a paso, pega el ejemplo en [Python Tutor, modo JavaScript](https://pythontutor.com/javascript.html).
+Lee cada concepto, ejecuta su ejemplo con `node` y cambia algo para ver qué pasa. En los bloques de memoria y hoisting tienes un **visualizador paso a paso offline** integrado aquí mismo; si quieres probar código libre adicional, también puedes usar [Python Tutor, modo JavaScript](https://pythontutor.com/javascript.html).
 
 ### Fuentes libres
 
@@ -82,7 +88,7 @@ En `ejercicios.js`, exporta tus funciones al final con `module.exports = { tipoD
 
 ### Git básico (15 min)
 
-<Cronometro minutos={15} titulo="Git básico" />
+<Cronometro id="c01-git" minutos={15} titulo="Git básico" />
 
 Trabaja sobre tu repositorio `roadmap-practica` y haz **un commit por ejercicio terminado** (por ejemplo, `feat(clase-01): resolver tipoDe con tests`). Si nunca usaste Git, haz antes los primeros niveles de [Learn Git Branching](https://pcottle.github.io/learnGitBranching/).
 
@@ -116,7 +122,7 @@ console.log(typeof 10n);
 console.log(Array.isArray("hola"));
 ```
 
-<Respuesta>
+<Respuesta id="c01-pred-b1" esperado={"string\nnumber\nbigint\nfalse"}>
 
 ```text
 string
@@ -138,7 +144,12 @@ false
 **Propios, con tests:**
 
 - **tipoDe (10 min).** Devuelve lo mismo que `typeof`, salvo `"null"` para `null` y `"array"` para los arrays. Los tests de Tu carpeta de ejercicios deben pasar.
+
+<Cronometro id="c01-tipoDe" minutos={10} titulo="Ejercicio propio · tipoDe" />
+
 - **contarTipos (15 min).** Recibe un array y devuelve cuántos valores hay de cada tipo, usando tu `tipoDe`: `contarTipos([1, "a", null, 2])` → `{ number: 2, string: 1, null: 1 }`. Escribe al menos 3 tests, uno con el array vacío.
+
+<Cronometro id="c01-contarTipos" minutos={15} titulo="Ejercicio propio · contarTipos" />
 
 ## Bloque 2 · Valores y referencias
 
@@ -172,6 +183,75 @@ console.log(x.n); // 2: es el mismo objeto
 console.log({ n: 1 } === { n: 1 }); // false: dos objetos distintos, dos direcciones
 ```
 
+Recorre cómo cambian el **Stack** y el **Heap** paso a paso en este ejemplo:
+
+<TrazaEjecucion
+  titulo="Primitivos en Stack vs. Objetos compartidos en Heap"
+  codigo={[
+    "let a = 5;",
+    "let b = a;",
+    "b = 10;",
+    "const x = { n: 1 };",
+    "const y = x;",
+    "y.n = 2;",
+  ]}
+  pasos={[
+    {
+      linea: 1,
+      explicacion: "Se crea `a` en el Stack con el valor primitivo 5.",
+      stack: [{ nombre: "a", valor: "5", ambito: "Global", estado: "nuevo" }],
+    },
+    {
+      linea: 2,
+      explicacion: "`b` recibe una copia independiente del valor 5. No hay conexión entre `a` y `b`.",
+      stack: [
+        { nombre: "a", valor: "5", ambito: "Global" },
+        { nombre: "b", valor: "5", ambito: "Global", estado: "nuevo" },
+      ],
+    },
+    {
+      linea: 3,
+      explicacion: "Cambiar `b` a 10 solo modifica la casilla de `b`; `a` conserva su 5 intacto.",
+      stack: [
+        { nombre: "a", valor: "5", ambito: "Global" },
+        { nombre: "b", valor: "10", ambito: "Global", estado: "nuevo" },
+      ],
+    },
+    {
+      linea: 4,
+      explicacion: "El objeto `{ n: 1 }` nace en el Heap (#obj1) y `x` guarda solo su dirección `→ #obj1`.",
+      stack: [
+        { nombre: "a", valor: "5", ambito: "Global" },
+        { nombre: "b", valor: "10", ambito: "Global" },
+        { nombre: "x", valor: "→ #obj1", ambito: "Global", estado: "puntero" },
+      ],
+      heap: [{ id: "#obj1", contenido: "{ n: 1 }", resaltado: true }],
+    },
+    {
+      linea: 5,
+      explicacion: "`const y = x` NO duplica el objeto: copia la dirección `→ #obj1`. Ambas variables miran al mismo objeto.",
+      stack: [
+        { nombre: "a", valor: "5", ambito: "Global" },
+        { nombre: "b", valor: "10", ambito: "Global" },
+        { nombre: "x", valor: "→ #obj1", ambito: "Global", estado: "puntero" },
+        { nombre: "y", valor: "→ #obj1", ambito: "Global", estado: "nuevo" },
+      ],
+      heap: [{ id: "#obj1", contenido: "{ n: 1 }" }],
+    },
+    {
+      linea: 6,
+      explicacion: "`y.n = 2` sigue la flecha hasta `#obj1` y muta su propiedad `n`. Si ahora lees `x.n`, verás 2.",
+      stack: [
+        { nombre: "a", valor: "5", ambito: "Global" },
+        { nombre: "b", valor: "10", ambito: "Global" },
+        { nombre: "x", valor: "→ #obj1", ambito: "Global", estado: "puntero" },
+        { nombre: "y", valor: "→ #obj1", ambito: "Global", estado: "puntero" },
+      ],
+      heap: [{ id: "#obj1", contenido: "{ n: 2 }", resaltado: true }],
+    },
+  ]}
+/>
+
 > **En resumen:** los primitivos se copian; los objetos se comparten. `===` entre objetos compara direcciones, no contenido.
 
 ### Predice la salida (en papel, 3 min)
@@ -183,7 +263,7 @@ q.nombre = "Luis";
 console.log(p.nombre, typeof null, [] === []);
 ```
 
-<Respuesta>
+<Respuesta id="c01-pred-b2" esperado="Luis object false">
 
 ```text
 Luis object false
@@ -193,11 +273,43 @@ Luis object false
 
 </Respuesta>
 
+<MicroQuiz
+  id="c01-quiz-referencias"
+  titulo="Chequeo rápido · Referencias en memoria (45 s)"
+  preguntas={[
+    {
+      pregunta: "¿Qué devuelve esta comparación y por qué?",
+      codigo: 'const u1 = { rol: "dev" };\nconst u2 = { rol: "dev" };\nconsole.log(u1 === u2);',
+      opciones: [
+        "true, porque tienen las mismas claves y valores",
+        "false, porque cada llave { } crea un objeto nuevo con distinta dirección en Heap",
+        "TypeError, porque const no permite comparar objetos",
+      ],
+      correcta: 1,
+      explicacion:
+        "Cada literal `{ ... }` reserva una dirección nueva en el Heap (#obj1 vs #obj2). `===` compara esas direcciones, no las propiedades internas.",
+    },
+    {
+      pregunta: "Si pasas un array `notas` a una función y adentro haces `notas.push(20)`, ¿qué pasa afuera?",
+      opciones: [
+        "El array original cambia porque el parámetro recibió la misma referencia",
+        "El array original queda intacto porque JavaScript siempre pasa copias",
+        "Lanza ReferenceError al salir de la función",
+      ],
+      correcta: 0,
+      explicacion:
+        "Al pasar un objeto o array como argumento se copia la referencia (la dirección en Heap), así que mutarlo con `.push()` afecta al mismo array.",
+    },
+  ]}
+/>
+
 ### Ejercicios
 
 **Propio, con tests:**
 
 - **copiarObjeto (15 min).** Devuelve una copia de un objeto sin usar `...` ni `Object.assign`. Escribe un test que compruebe que cambiar la copia no cambia el original.
+
+<Cronometro id="c01-copiarObjeto" minutos={15} titulo="Ejercicio propio · copiarObjeto" />
 
 ## Bloque 3 · Scope: dónde vive cada variable
 
@@ -249,7 +361,7 @@ let a = 1;
 console.log(a);
 ```
 
-<Respuesta>
+<Respuesta id="c01-pred-b3" esperado={"2\n1"}>
 
 ```text
 2
@@ -276,6 +388,8 @@ function total(precios) {
 }
 ```
 
+<Cronometro id="c01-total" minutos={10} titulo="Ejercicio propio · total" />
+
 ## Bloque 4 · let, const y var
 
 - `const`: no se puede reasignar. Vive en su bloque.
@@ -299,7 +413,7 @@ for (var i = 0; i < 3; i++) {}
 console.log(i);
 ```
 
-<Respuesta>
+<Respuesta id="c01-pred-b4" esperado="3">
 
 ```text
 3
@@ -322,6 +436,8 @@ console.log(i);
 
 - **Teoría en voz alta (5 min).** Explica por qué `const lista = []; lista.push(1);` no da error, y qué pasaría con `lista = [1]`.
 
+<Cronometro id="c01-teoria-const" minutos={5} titulo="Teoría en voz alta · const" />
+
 ## Bloque 5 · Hoisting
 
 Antes de ejecutar, JavaScript registra todas las declaraciones. A eso se le llama hoisting, que significa "elevar".
@@ -338,6 +454,61 @@ var h = 3;
 let t = 4;
 ```
 
+Observa la diferencia entre la **fase de creación** (antes de la línea 1) y la **fase de ejecución**:
+
+<TrazaEjecucion
+  titulo="Fase de creación (Hoisting) vs. Zona Muerta Temporal (TDZ)"
+  codigo={[
+    "console.log(h);",
+    "var h = 3;",
+    "console.log(t);",
+    "let t = 4;",
+  ]}
+  pasos={[
+    {
+      linea: 0,
+      fase: "Creación (antes de línea 1)",
+      explicacion:
+        "El motor escanea las declaraciones: `var h` nace inicializada en `undefined`, mientras `let t` queda registrada pero bloqueada en la Zona Muerta Temporal (TDZ).",
+      stack: [
+        { nombre: "h (var)", valor: "undefined", estado: "nuevo" },
+        { nombre: "t (let)", valor: "<TDZ · bloqueada>", estado: "tdz" },
+      ],
+    },
+    {
+      linea: 1,
+      fase: "Ejecución · Línea 1",
+      explicacion: "`console.log(h)` lee `h` sin error porque `var` ya la inicializó en `undefined`.",
+      consola: "undefined",
+      stack: [
+        { nombre: "h (var)", valor: "undefined" },
+        { nombre: "t (let)", valor: "<TDZ · bloqueada>", estado: "tdz" },
+      ],
+    },
+    {
+      linea: 2,
+      fase: "Ejecución · Línea 2",
+      explicacion: "Recién en la línea 2 se ejecuta la asignación `h = 3`.",
+      consola: "undefined",
+      stack: [
+        { nombre: "h (var)", valor: "3", estado: "nuevo" },
+        { nombre: "t (let)", valor: "<TDZ · bloqueada>", estado: "tdz" },
+      ],
+    },
+    {
+      linea: 3,
+      fase: "Ejecución · Línea 3",
+      explicacion:
+        "Al intentar leer `t` antes de la línea 4, sigue en TDZ: Node lanza `ReferenceError` y detiene el programa.",
+      consola: "undefined\nReferenceError: Cannot access 't' before initialization",
+      stack: [
+        { nombre: "h (var)", valor: "3" },
+        { nombre: "t (let)", valor: "<TDZ · ReferenceError>", estado: "tdz" },
+      ],
+    },
+  ]}
+/>
+
 > **En resumen:** `var` antes de tiempo da `undefined`; `let` y `const` antes de tiempo dan error.
 
 ### Predice la salida (en papel, 2 min)
@@ -350,7 +521,10 @@ console.log(y);
 let y = 2;
 ```
 
-<Respuesta>
+<Respuesta
+  id="c01-pred-b5"
+  esperado={"undefined\n1\nReferenceError: Cannot access 'y' before initialization"}
+>
 
 ```text
 undefined
@@ -387,7 +561,7 @@ console.log("3" + 2, "3" - 2);
 console.log(null == undefined, null === undefined);
 ```
 
-<Respuesta>
+<Respuesta id="c01-pred-b6" esperado={"true false\n32 1\ntrue false"}>
 
 ```text
 true false
@@ -398,6 +572,35 @@ true false
 `==` convierte `"1"` en número; `===` no. Con un string, `+` une textos y `-` resta números. `null == undefined` es `true` por una regla especial, pero son tipos distintos.
 
 </Respuesta>
+
+<MicroQuiz
+  id="c01-quiz-igualdad"
+  titulo="Chequeo rápido · Coerción e igualdad estricta (45 s)"
+  preguntas={[
+    {
+      pregunta: "Una función recibe `edad` y quieres saber con seguridad si dio `NaN`. ¿Cuál condición funciona?",
+      opciones: [
+        "edad === NaN",
+        "edad == NaN",
+        "Number.isNaN(edad)",
+      ],
+      correcta: 2,
+      explicacion:
+        "En IEEE 754 `NaN` nunca es igual a sí mismo (`NaN === NaN` da `false`). `Number.isNaN(valor)` comprueba sin convertir otros tipos.",
+    },
+    {
+      pregunta: "¿Qué valor y tipo produce la expresión `\"10\" - \"4\" + \"2\"`?",
+      opciones: [
+        "\"62\" (string): primero resta 10 - 4 = 6 y luego el + con \"2\" concatena texto",
+        "8 (number): convierte los tres strings a número",
+        "NaN: no se pueden restar strings",
+      ],
+      correcta: 0,
+      explicacion:
+        "Se evalúa de izquierda a derecha: `\"10\" - \"4\"` fuerza resta numérica (`6`), y después `6 + \"2\"` ve un string y concatena `\"62\"`.",
+    },
+  ]}
+/>
 
 ### Ejercicios
 
@@ -417,9 +620,36 @@ Hazlos cuando termines los 6 bloques.
 - [Vehicle Purchase](https://exercism.org/tracks/javascript/exercises/vehicle-purchase) · Exercism · 25 min. Si no te alcanza el tiempo, déjalo para el sábado.
 - [Looping a triangle y Chessboard](https://eloquentjavascript.net/02_program_structure.html#h-TcUD2vzyMe) · Eloquent JavaScript, capítulo 2 · 15 min cada uno. Solo si te sobra tiempo: usan bucles, que se ven más adelante.
 
+## Pistas paralelas de esta semana (Semana 1)
+
+Completa estos dos bloques para cerrar tu Semana 1 completa sin dejar colgada ninguna pista paralela:
+
+<MisionParalela
+  semana="Semana 1 · Junto con Clase 01"
+  entrevistas={{
+    titulo: "Proyecto 01 · Defensa completa del buscador semántico",
+    tiempo: "40 min",
+    descripcion:
+      "Cierra el pitch escrito (10 min), entrena las 5 repreguntas en el simulador en vivo grabando tu voz (20 min) y dibuja el flujo OCR → pgvector → reranker en papel (10 min).",
+    href: "/roadmap-dev/entrevistas/proyecto-01/",
+    cta: "Practicar defensa",
+    checklistId: "proyecto-01",
+    totalEsperado: 3,
+  }}
+  aws={{
+    titulo: "Curso 1/7 · Amazon Networking Basics + 5 líneas sin mirar",
+    tiempo: "1–2 h",
+    descripcion:
+      "Estudia VPC, subred y security group (la base donde vivirán tus servidores) y guarda tu resumen de 5 líneas sin mirar apuntes en la bitácora cloud.",
+    href: "/roadmap-dev/aws/",
+    cta: "Abrir Curso 1 en AWS",
+    awsCursoId: "aws-1-networking",
+  }}
+/>
+
 ## Entrega
 
-- Chat: **"Clase 01 · Tipos, variables y scope"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y tus tiempos.
+- Chat: **"Clase 01 · Tipos, variables y scope"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y copia abajo tu reporte automático de tiempos.
 
 <Checklist
   id="clase-01"
@@ -431,6 +661,21 @@ Hazlos cuando termines los 6 bloques.
     "Teoría explicada",
     "Commits hechos",
     "Tiempos anotados",
+    "Pistas paralelas de Semana 1 avanzadas (Proyecto 01 + Curso 1 AWS)",
+  ]}
+/>
+
+<ReporteEntrega
+  claseId="clase-01"
+  tituloClase="Clase 01 · Tipos, variables y scope"
+  ejercicios={[
+    { id: "c01-calentamiento", nombre: "Calentamiento en papel", metaMinutos: 10 },
+    { id: "c01-git", nombre: "Git básico", metaMinutos: 15 },
+    { id: "c01-tipoDe", nombre: "tipoDe", metaMinutos: 10 },
+    { id: "c01-contarTipos", nombre: "contarTipos", metaMinutos: 15 },
+    { id: "c01-copiarObjeto", nombre: "copiarObjeto", metaMinutos: 15 },
+    { id: "c01-total", nombre: "total (scope)", metaMinutos: 10 },
+    { id: "c01-teoria-const", nombre: "Teoría en voz alta (const)", metaMinutos: 5 },
   ]}
 />
 

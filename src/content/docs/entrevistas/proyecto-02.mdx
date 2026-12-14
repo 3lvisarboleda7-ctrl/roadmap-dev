@@ -1,6 +1,6 @@
 ---
 title: Proyecto 02 · Defensa de ContextApp
-description: Pitch, repreguntas de arquitectura orientada a eventos y pizarra de tu repositorio público CONTEXTAPP.
+description: Pitch, simulador en vivo con grabadora local y pizarra de arquitectura orientada a eventos de CONTEXTAPP.
 sidebar:
   order: 2
   label: Proyecto 02 · ContextApp
@@ -9,8 +9,10 @@ sidebar:
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
 import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
+import SimuladorEntrevista from "../../../components/SimuladorEntrevista.astro";
 
-Objetivo: defender sin IA ni notas la arquitectura orientada a eventos, las decisiones de escalabilidad a costo cero y tu rol exacto (backend Python, Supabase/RLS, infraestructura y CI/CD) en tu repositorio público `CONTEXTAPP`. Tiempo total: 40 minutos.
+Objetivo: defender sin IA ni notas la arquitectura orientada a eventos, las decisiones de escalabilidad a costo cero y tu rol exacto (backend Python, Supabase/RLS, infraestructura y CI/CD) en tu repositorio público `CONTEXTAPP`. **Integrado en la Fase 1 (semanas 3–4)** tras dominar la defensa del Proyecto 01. Tiempo total: 40 minutos.
 
 ## Lo que ya sabemos del proyecto
 
@@ -24,13 +26,76 @@ Objetivo: defender sin IA ni notas la arquitectura orientada a eventos, las deci
 
 ## Parte A · Pitch (10 min, por escrito)
 
-<Cronometro minutos={10} titulo="Parte A · Pitch" />
+<Cronometro id="p02-pitch" minutos={10} titulo="Parte A · Pitch" />
 
 Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: **problema real (bloqueo binario en Android)**, **arquitectura híbrida celular–nube–PC**, **tu rol exacto en backend/datos/infra** y **resultado**. Incluye un momento real de *"probamos A, medimos y elegimos B"* (por ejemplo, medir el volumen del outbox con `P05` y pasar al Plan 2.2 dejando Supabase solo como puerta de entrada, o el pivote de recomendador v1 a seguridad v2).
 
 ## Parte B · Repreguntas (20 min)
 
-<Cronometro minutos={20} titulo="Parte B · Repreguntas" />
+Practica primero en modo entrevistador real (una repregunta oculta a la vez, 4 minutos y autograbación local para revisar tu claridad) antes de redactar tus respuestas:
+
+<SimuladorEntrevista
+  proyectoId="proyecto-02"
+  minutosPorPregunta={4}
+  preguntas={[
+    {
+      categoria: "1 · Patrón Outbox e idempotencia",
+      enunciado:
+        "¿Por qué el celular escribe en un outbox de Supabase y relay_svc lo pasa a RabbitMQ en vez de publicar directo al broker? ¿Qué pasa si relay_svc se cae justo después de publicar en RabbitMQ pero antes de marcar el evento?",
+      criterios: [
+        "Expliqué por qué exponer RabbitMQ directo a móviles en redes inestables rompe seguridad y disponibilidad cuando la PC se apaga",
+        "Expliqué entrega at-least-once y cómo ingesta_svc evita duplicados por id único del sobre CloudEvents",
+      ],
+    },
+    {
+      categoria: "2 · Eventos tardíos y fuera de orden",
+      enunciado:
+        "En celulares sin señal los eventos llegan horas o días después. ¿Cómo manejaste que riesgo.confirmado («fui yo») llegue antes que riesgo.evaluado y por qué el juicio diario evalúa «anteayer»?",
+      criterios: [
+        "Separé timestamp de ocurrencia en el dispositivo vs. timestamp de ingesta en servidor",
+        "Expliqué la ventana de espera («anteayer») y el barrido retroactivo de hasta 30 días si la PC estuvo apagada",
+      ],
+    },
+    {
+      categoria: "3 · Paridad Python ↔ Kotlin",
+      enunciado:
+        "El motor de política está en Python (adaptacion_svc) pero la decisión en vivo corre en Kotlin (PoliticaProteccion.kt). ¿Cómo garantizaste que ambos decidan idéntico sin duplicar bugs?",
+      criterios: [
+        "Expliqué el contrato de pruebas compartidas con los 42 vectores de politica_vectores.json",
+        "Mencioné cómo CI valida ambas implementaciones contra ese mismo archivo",
+      ],
+    },
+    {
+      categoria: "4 · Inferencia ONNX en dispositivo",
+      enunciado:
+        "¿Por qué entrenas por lotes en PC pero corres inferencia ONNX en el celular? ¿Qué valida registro_svc antes de publicar un modelo nuevo?",
+      criterios: [
+        "Justifiqué latencia cero y funcionamiento offline ante un robo en calle (incluso en modo avión)",
+        "Mencioné validación de JSON Schema, verificación de integridad sha256 y borrado de artefactos ante retiro del estudio",
+      ],
+    },
+    {
+      categoria: "5 · Privacidad, RLS y tests SQL",
+      enunciado:
+        "¿Cómo protegiste ubicación y datos demográficos en Supabase y cómo corren tus pruebas SQL automatizadas sin ensuciar la base?",
+      criterios: [
+        "Mencioné truncamiento de coordenadas, separación de tablas con RLS estricto por usuario",
+        "Expliqué transacciones de prueba cerradas con ROLLBACK en supabase/",
+      ],
+    },
+    {
+      categoria: "Reserva · Prevención de data leakage y LISTEN/NOTIFY",
+      enunciado:
+        "¿Por qué combinaste LISTEN/NOTIFY con barrido periódico en relay_svc y cómo evitas data leakage entre paradas_svc y el entrenamiento ML?",
+      criterios: [
+        "Expliqué que LISTEN/NOTIFY da baja latencia pero el barrido recupera lo perdido durante desconexiones",
+        "Expliqué la partición temporal estricta (16/7/7) al recalcular paradas en entrenamiento",
+      ],
+    },
+  ]}
+/>
+
+<Cronometro id="p02-repreguntas" minutos={20} titulo="Parte B · Redacción de las 5 repreguntas" />
 
 Responde como frente al entrevistador. "No lo sé" es válido.
 
@@ -44,7 +109,7 @@ Responde como frente al entrevistador. "No lo sé" es válido.
 
 ## Parte C · Pizarra (10 min, en papel)
 
-<Cronometro minutos={10} titulo="Parte C · Pizarra" />
+<Cronometro id="p02-pizarra" minutos={10} titulo="Parte C · Pizarra" />
 
 Dibuja el flujo completo de punta a punta: celular (Flutter/Kotlin + ONNX + launcher) → RPC a Supabase (RLS + tabla outbox + Storage privado) → `relay_svc` (`LISTEN/NOTIFY` + barrido >3 días) → RabbitMQ → consumidores (`ingesta`, `calidad`, `paradas`, `adaptacion`, `registro_modelos`) + Postgres local + Prometheus/Grafana → camino de regreso del modelo ONNX verificado con `sha256` hacia el celular.
 
@@ -55,6 +120,21 @@ Dibuja el flujo completo de punta a punta: celular (Flutter/Kotlin + ONNX + laun
 <Checklist
   id="proyecto-02"
   items={["Pitch escrito", "Cinco repreguntas respondidas", "Foto del diagrama"]}
+/>
+
+<ReporteEntrega
+  claseId="proyecto-02"
+  tituloClase="Proyecto 02 · Defensa de ContextApp"
+  ejercicios={[
+    { id: "p02-pitch", nombre: "Parte A · Pitch escrito", metaMinutos: 10 },
+    {
+      id: "p02-repreguntas",
+      nombre: "Parte B · Cinco repreguntas",
+      metaMinutos: 20,
+      pistaId: "p02-outbox",
+    },
+    { id: "p02-pizarra", nombre: "Parte C · Pizarra en papel", metaMinutos: 10 },
+  ]}
 />
 
 ## Corrección

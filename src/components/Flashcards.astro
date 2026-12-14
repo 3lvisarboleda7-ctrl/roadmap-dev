@@ -1,0 +1,329 @@
+---
+/**
+ * Mazo interactivo de Flashcards de recuperación activa (Active Recall).
+ * - Pide responder primero en voz alta antes de voltear la tarjeta.
+ * - Guarda en localStorage (`roadmap-dev:flash:<deckId>`) cuáles tarjetas ya dominas y cuáles repasar.
+ */
+export interface TarjetaFlash {
+  id: string;
+  dominio: string;
+  frente: string;
+  dorso: string;
+}
+
+interface Props {
+  deckId: string;
+  titulo?: string;
+  tarjetas: TarjetaFlash[];
+}
+
+const { deckId, titulo = "Tarjetas de recuperación activa", tarjetas } = Astro.props;
+const payload = JSON.stringify({ deckId, tarjetas });
+---
+
+<div class="rd-flash not-content" data-flash data-payload={payload}>
+  <div class="rd-flash-head">
+    <div>
+      <span class="rd-flash-kicker">Entrenamiento oral de arquitectura</span>
+      <strong class="rd-flash-title">{titulo}</strong>
+    </div>
+    <span class="rd-flash-count" data-flash-dominadas>
+      0 / {tarjetas.length} dominadas
+    </span>
+  </div>
+
+  <div class="rd-flash-card">
+    <div class="rd-flash-top">
+      <span class="rd-flash-dom" data-flash-dom></span>
+      <span class="rd-flash-idx" data-flash-idx></span>
+    </div>
+
+    <p class="rd-flash-frente" data-flash-frente></p>
+
+    <div class="rd-flash-dorso" data-flash-dorso hidden>
+      <span class="rd-flash-dorso-tag">Puntos clave que debiste mencionar:</span>
+      <p class="rd-flash-dorso-txt" data-flash-dorso-txt></p>
+    </div>
+
+    <div class="rd-flash-controls">
+      <button type="button" class="rd-flash-btn" data-flash-prev aria-label="Tarjeta anterior">
+        ← Anterior
+      </button>
+      <button type="button" class="rd-flash-btn rd-flash-btn-primary" data-flash-flip>
+        Voltear tarjeta (tras responder en voz alta)
+      </button>
+      <button type="button" class="rd-flash-btn ok" data-flash-ok hidden>
+        La sabía
+      </button>
+      <button type="button" class="rd-flash-btn amber" data-flash-retry hidden>
+        Repasar luego
+      </button>
+      <button type="button" class="rd-flash-btn" data-flash-next aria-label="Siguiente tarjeta">
+        Siguiente →
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  import type { TarjetaFlash } from "./Flashcards.astro";
+  import { PREFIX, sonarEfecto } from "../scripts/gamificacion";
+
+  interface FlashPayload {
+    deckId: string;
+    tarjetas: TarjetaFlash[];
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-flash]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let cfg: FlashPayload | null = null;
+    try {
+      cfg = JSON.parse(root.dataset.payload ?? "null");
+    } catch {
+      cfg = null;
+    }
+    if (!cfg || cfg.tarjetas.length === 0) return;
+
+    const keyStore = `${PREFIX}flash:${cfg.deckId}`;
+    const domEl = root.querySelector<HTMLSpanElement>("[data-flash-dom]")!;
+    const idxEl = root.querySelector<HTMLSpanElement>("[data-flash-idx]")!;
+    const dominadasEl = root.querySelector<HTMLSpanElement>("[data-flash-dominadas]")!;
+    const frenteEl = root.querySelector<HTMLParagraphElement>("[data-flash-frente]")!;
+    const dorsoBox = root.querySelector<HTMLDivElement>("[data-flash-dorso]")!;
+    const dorsoTxt = root.querySelector<HTMLParagraphElement>("[data-flash-dorso-txt]")!;
+
+    const btnPrev = root.querySelector<HTMLButtonElement>("[data-flash-prev]")!;
+    const btnFlip = root.querySelector<HTMLButtonElement>("[data-flash-flip]")!;
+    const btnOk = root.querySelector<HTMLButtonElement>("[data-flash-ok]")!;
+    const btnRetry = root.querySelector<HTMLButtonElement>("[data-flash-retry]")!;
+    const btnNext = root.querySelector<HTMLButtonElement>("[data-flash-next]")!;
+
+    let actual = 0;
+    let volteada = false;
+
+    function leerDominadas(): Set<string> {
+      try {
+        const raw = localStorage.getItem(keyStore);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function guardarDominadas(set: Set<string>) {
+      if (set.size === 0) localStorage.removeItem(keyStore);
+      else localStorage.setItem(keyStore, JSON.stringify(Array.from(set)));
+    }
+
+    function pintar() {
+      if (!cfg) return;
+      const t = cfg.tarjetas[actual];
+      const domSet = leerDominadas();
+      dominadasEl.textContent = `${domSet.size} / ${cfg.tarjetas.length} dominadas`;
+
+      domEl.textContent = domSet.has(t.id) ? `${t.dominio} · Dominada` : t.dominio;
+      domEl.dataset.ok = domSet.has(t.id) ? "1" : "0";
+      idxEl.textContent = `${actual + 1} / ${cfg.tarjetas.length}`;
+      frenteEl.textContent = t.frente;
+      dorsoTxt.textContent = t.dorso;
+
+      dorsoBox.hidden = !volteada;
+      btnFlip.hidden = volteada;
+      btnOk.hidden = !volteada;
+      btnRetry.hidden = !volteada;
+    }
+
+    btnFlip.addEventListener("click", () => {
+      volteada = true;
+      sonarEfecto("pop");
+      pintar();
+    });
+
+    btnOk.addEventListener("click", () => {
+      if (!cfg) return;
+      const set = leerDominadas();
+      set.add(cfg.tarjetas[actual].id);
+      guardarDominadas(set);
+      sonarEfecto("check");
+      volteada = false;
+      actual = (actual + 1) % cfg.tarjetas.length;
+      pintar();
+    });
+
+    btnRetry.addEventListener("click", () => {
+      if (!cfg) return;
+      const set = leerDominadas();
+      set.delete(cfg.tarjetas[actual].id);
+      guardarDominadas(set);
+      sonarEfecto("repasar");
+      volteada = false;
+      actual = (actual + 1) % cfg.tarjetas.length;
+      pintar();
+    });
+
+    btnPrev.addEventListener("click", () => {
+      if (!cfg) return;
+      volteada = false;
+      actual = (actual - 1 + cfg.tarjetas.length) % cfg.tarjetas.length;
+      sonarEfecto("pop");
+      pintar();
+    });
+
+    btnNext.addEventListener("click", () => {
+      if (!cfg) return;
+      volteada = false;
+      actual = (actual + 1) % cfg.tarjetas.length;
+      sonarEfecto("pop");
+      pintar();
+    });
+
+    window.addEventListener("roadmap:gamificacion", () => pintar());
+    pintar();
+  });
+</script>
+
+<style>
+  .rd-flash {
+    margin: 1.1rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
+  }
+
+  .rd-flash-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: var(--rd-surface-elevated);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-flash-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-flash-title {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-flash-count {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-flash-card {
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .rd-flash-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-flash-dom {
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+  .rd-flash-dom[data-ok="1"] {
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-flash-idx {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .rd-flash-frente {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.55;
+    color: var(--sl-color-white);
+  }
+
+  .rd-flash-dorso {
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+  }
+  .rd-flash-dorso-tag {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+    margin-bottom: 0.3rem;
+  }
+  .rd-flash-dorso-txt {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    line-height: 1.55;
+    color: var(--sl-color-gray-1);
+  }
+
+  .rd-flash-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rd-flash-btn {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.85rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+  }
+  .rd-flash-btn-primary {
+    flex: 1 1 12rem;
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-flash-btn.ok {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-flash-btn.amber {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+</style>

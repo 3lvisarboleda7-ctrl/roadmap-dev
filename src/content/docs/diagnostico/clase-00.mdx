@@ -6,11 +6,13 @@ description: Seis ejercicios en papel para medir desde dónde partes.
 import { Aside } from "@astrojs/starlight/components";
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import MisionParalela from "../../../components/MisionParalela.astro";
 import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
 
-Resuelve en papel, sin IA y con cronómetro: 60 minutos en total. Anota cuánto tardaste en cada ejercicio y entrega tus respuestas tal como te salieron, aunque estén incompletas.
+Resuelve en papel, sin IA y con cronómetro: 60 minutos en total. Usa los cronómetros individuales de cada ejercicio para que tus tiempos y puntajes estimados queden guardados automáticamente, y entrega tus respuestas tal como te salieron, aunque estén incompletas.
 
-<Cronometro minutos={60} titulo="Diagnóstico completo" />
+<Cronometro minutos={60} titulo="Diagnóstico completo (reloj global opcional)" />
 
 ## Introducción: la prueba de los 5 minutos
 
@@ -35,13 +37,13 @@ Two Sum, el ejercicio 4, es el problema número 1 de LeetCode. Por eso aparece e
 
 ### Cómo se puntúa
 
-Cada ejercicio vale de 0 a 2. Anota tu puntaje estimado en cada hoja, y la corrección lo confirma.
+Cada ejercicio vale de 0 a 2. Marca tu puntaje estimado debajo de cada cronómetro (y en tu hoja); la corrección lo confirma.
 
 - **2:** correcto y dentro del tiempo.
 - **1:** la idea es correcta pero falla algún caso, o te pasaste del tiempo.
 - **0:** no salió.
 
-En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El total es sobre 12. Los ejercicios con 0 o 1 pasan a la tabla de [Progreso](/roadmap-dev/inicio/progreso/) para repasarlos el sábado.
+En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El total es sobre 12. Los ejercicios con 0 o 1 se envían a la cola sabatina de [Progreso](/roadmap-dev/inicio/progreso/) para repasarlos el sábado.
 
 <Aside type="note">
   Esta clase no tiene diagramas ni respuestas: darían pistas de la solución.
@@ -53,12 +55,37 @@ En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El tot
 
 1. **FizzBuzz (5 min).** Imprime del 1 al 30. En los múltiplos de 3 imprime "Fizz", en los de 5 "Buzz" y en los de ambos "FizzBuzz".
 
+<Cronometro
+  id="c00-ej1"
+  minutos={5}
+  titulo="1. FizzBuzz"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
+
 ## Bloque 2 · Strings
 
 **Qué mide:** si recorres un texto con índices y llevas la cuenta de lo que aparece.
 
 2. **Invertir un string (8 min).** Sin usar `.reverse()`: `"hola" → "aloh"`.
+
+<Cronometro
+  id="c00-ej2"
+  minutos={8}
+  titulo="2. Invertir un string"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
+
 3. **Carácter más frecuente (10 min).** `"programacion" → "a"`. Si hay empate, gana el primero que aparece.
+
+<Cronometro
+  id="c00-ej3"
+  minutos={10}
+  titulo="3. Carácter más frecuente"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
 
 **Para practicar después de la corrección, si sacaste 0 o 1:** [Reverse String](https://exercism.org/tracks/javascript/exercises/reverse-string) · Exercism · 15 min.
 
@@ -68,11 +95,27 @@ En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El tot
 
 4. **Two Sum (15 min).** Con `nums = [2, 7, 11, 15]` y `target = 9`, devuelve los índices de los dos números que suman el objetivo: `[0, 1]`. Primero con fuerza bruta y luego en O(n).
 
+<Cronometro
+  id="c00-ej4"
+  minutos={15}
+  titulo="4. Two Sum"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
+
 ## Bloque 4 · Estructuras de datos
 
 **Qué mide:** si eliges una estructura de datos que te ayude a validar el texto.
 
 5. **Paréntesis balanceados (12 min).** `"([]{})" → true`, `"([)]" → false`.
+
+<Cronometro
+  id="c00-ej5"
+  minutos={12}
+  titulo="5. Paréntesis balanceados"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
 
 **Para practicar después de la corrección, si sacaste 0 o 1:** [Matching Brackets](https://exercism.org/tracks/javascript/exercises/matching-brackets) · Exercism · 20 min.
 
@@ -82,9 +125,45 @@ En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El tot
 
 6. **Teoría (10 min, sin código).** Explica la diferencia entre `let`, `const` y `var`, y qué es un closure, con un ejemplo.
 
+<Cronometro
+  id="c00-ej6"
+  minutos={10}
+  titulo="6. Teoría JS y closures"
+  pedirPuntaje={true}
+  clase="Clase 00 · Diagnóstico"
+/>
+
+## Pistas paralelas de arranque
+
+Para que las pistas de **Entrevistas** y **Cloud (AWS)** entren en ritmo contigo desde el primer fin de semana, deja preparado este arranque tras entregar tu diagnóstico:
+
+<MisionParalela
+  semana="Arranque · Fin de semana inicial"
+  entrevistas={{
+    titulo: "Proyecto 01 · Defensa del buscador (Parte A · Pitch)",
+    tiempo: "10–15 min",
+    descripcion:
+      "Lee la ficha de defensa de tu buscador semántico y escribe el primer borrador de tu pitch de 2 minutos (problema, arquitectura, tu rol y trade-off medido).",
+    href: "/roadmap-dev/entrevistas/proyecto-01/",
+    cta: "Abrir Proyecto 01",
+    checklistId: "proyecto-01",
+    totalEsperado: 3,
+  }}
+  aws={{
+    titulo: "Preparar AWS Skill Builder + regla de 5 líneas",
+    tiempo: "15 min",
+    descripcion:
+      "Revisa la ruta de tus 7 cursos del trabajo en la pista AWS y ten listo el Curso 1 (Amazon Networking Basics) para estudiarlo junto con la Clase 01.",
+    href: "/roadmap-dev/aws/",
+    cta: "Ver bitácora AWS",
+    checklistId: "pista-aws",
+    totalEsperado: 4,
+  }}
+/>
+
 ## Entrega
 
-- Chat: **"Clase 00 · Diagnóstico"**, dentro del proyecto.
+- Chat: **"Clase 00 · Diagnóstico"**, dentro del proyecto. Copia abajo tu resumen automático de tiempos y puntajes.
 - **Fotos de tus hojas:** una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba. Mándalas en tu chat principal, donde se corrigen. Si quieres guardarlas, súbelas también a `clase-00/papel` en tu repositorio privado `roadmap-practica`.
 
 <Checklist
@@ -95,6 +174,20 @@ En Two Sum, el 2 es tener las dos versiones; solo la fuerza bruta vale 1. El tot
     "Tiempos anotados",
     "Puntaje estimado en cada hoja",
     "Fotos enviadas, una por hoja",
+  ]}
+/>
+
+<ReporteEntrega
+  claseId="clase-00"
+  tituloClase="Clase 00 · Diagnóstico"
+  conPuntaje={true}
+  ejercicios={[
+    { id: "c00-ej1", nombre: "1. FizzBuzz", metaMinutos: 5 },
+    { id: "c00-ej2", nombre: "2. Invertir un string", metaMinutos: 8 },
+    { id: "c00-ej3", nombre: "3. Carácter más frecuente", metaMinutos: 10 },
+    { id: "c00-ej4", nombre: "4. Two Sum", metaMinutos: 15 },
+    { id: "c00-ej5", nombre: "5. Paréntesis balanceados", metaMinutos: 12 },
+    { id: "c00-ej6", nombre: "6. Teoría JS y closures", metaMinutos: 10 },
   ]}
 />
 

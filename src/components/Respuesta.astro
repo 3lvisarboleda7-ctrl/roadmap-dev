@@ -1,59 +1,463 @@
 ---
 /**
  * Caja plegable para la respuesta de "Predice la salida".
- * Se abre solo después de escribir la predicción en papel.
+ * - Retrocompatible al 100% cuando solo se usa <Respuesta>...</Respuesta>.
+ * - Cuando recibe `esperado` (salida exacta de Node), activa un comparador interactivo
+ *   línea por línea sin autocompletado ni corrector, premiando el acierto limpio con +5 XP reversibles.
  */
 interface Props {
-  /** Texto del botón. */
+  /** Texto del botón desplegable. */
   titulo?: string;
+  /** Identificador único opcional para guardar el acierto reversible (+5 XP). */
+  id?: string;
+  /** Salida exacta esperada en consola (separada por saltos de línea \n). */
+  esperado?: string;
 }
-const { titulo = "Ver respuesta comprobada con Node" } = Astro.props;
+const { titulo = "Ver respuesta comprobada con Node", id = "", esperado } = Astro.props;
+const tieneComparador = typeof esperado === "string" && esperado.trim().length > 0;
+const filasSugeridas = tieneComparador
+  ? Math.max(2, Math.min(6, esperado!.trimEnd().split(/\r?\n/).length))
+  : 2;
 ---
 
-<details class="rd-respuesta">
-  <summary class="rd-respuesta-summary">
-    <span class="rd-respuesta-izq">
-      <svg
-        class="rd-respuesta-icon"
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
-        <circle cx="12" cy="12" r="3"></circle>
-      </svg>
-      <span class="rd-respuesta-titulo">{titulo}</span>
-    </span>
-    <span class="rd-respuesta-der">
-      <span class="rd-respuesta-aviso">Solo tras escribir en papel</span>
-      <svg
-        class="rd-respuesta-chevron"
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m6 9 6 6 6-6"></path>
-      </svg>
-    </span>
-  </summary>
-  <div class="rd-respuesta-cuerpo">
-    <slot />
-  </div>
-</details>
+<div
+  class="rd-pred-wrap"
+  data-pred-wrap
+  data-pred-id={id}
+  data-pred-esperado={tieneComparador ? esperado : undefined}
+>
+  {tieneComparador && (
+    <div class="rd-pred-box not-content">
+      <div class="rd-pred-head">
+        <span class="rd-pred-badge">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="4 17 10 11 4 5" />
+            <line x1="12" x2="20" y1="19" y2="19" />
+          </svg>
+          Comprobador activo línea por línea
+        </span>
+        <span class="rd-pred-xp" data-pred-status>
+          Tras anotar en papel · +5 XP al acertar
+        </span>
+      </div>
+
+      <label class="rd-pred-label">
+        <span class="sr-only">Escribe tu predicción exacta línea por línea</span>
+        <textarea
+          class="rd-pred-input"
+          rows={filasSugeridas}
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="Pasa aquí tu predicción del papel (una línea por cada console.log o error)…"
+          data-pred-input
+        />
+      </label>
+
+      <div class="rd-pred-actions">
+        <button type="button" class="rd-pred-btn rd-pred-btn-primary" data-pred-check>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          Comparar mi predicción
+        </button>
+        <button type="button" class="rd-pred-btn" data-pred-clear>
+          Limpiar
+        </button>
+      </div>
+
+      <ul class="rd-pred-diff" data-pred-diff hidden aria-live="polite" />
+    </div>
+  )}
+
+  <details class="rd-respuesta" data-pred-details>
+    <summary class="rd-respuesta-summary">
+      <span class="rd-respuesta-izq">
+        <svg
+          class="rd-respuesta-icon"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span class="rd-respuesta-titulo">{titulo}</span>
+      </span>
+      <span class="rd-respuesta-der">
+        <span class="rd-respuesta-aviso">Solo tras escribir en papel</span>
+        <svg
+          class="rd-respuesta-chevron"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m6 9 6 6 6-6"></path>
+        </svg>
+      </span>
+    </summary>
+    <div class="rd-respuesta-cuerpo">
+      <slot />
+    </div>
+  </details>
+</div>
+
+<script>
+  import {
+    PREFIX,
+    mostrarFlotanteXP,
+    registrarItemReversible,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
+  function normalizarLinea(s: string): string {
+    return s.trim().replace(/\s+/g, " ");
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-pred-wrap]").forEach((wrap) => {
+    if (wrap.dataset.listo === "1") return;
+    wrap.dataset.listo = "1";
+
+    const esperadoRaw = wrap.dataset.predEsperado;
+    if (!esperadoRaw) return;
+
+    const predId = wrap.dataset.predId || "";
+    const input = wrap.querySelector<HTMLTextAreaElement>("[data-pred-input]");
+    const btnCheck = wrap.querySelector<HTMLButtonElement>("[data-pred-check]");
+    const btnClear = wrap.querySelector<HTMLButtonElement>("[data-pred-clear]");
+    const diffList = wrap.querySelector<HTMLUListElement>("[data-pred-diff]");
+    const statusEl = wrap.querySelector<HTMLSpanElement>("[data-pred-status]");
+    const details = wrap.querySelector<HTMLDetailsElement>("[data-pred-details]");
+
+    if (!input || !btnCheck || !btnClear || !diffList || !statusEl || !details) return;
+
+    const lineasEsperadas = esperadoRaw.trimEnd().split(/\r?\n/);
+    const keyTexto = predId ? `${PREFIX}pred-txt:${predId}` : "";
+    let reveladaAntes = false;
+
+    details.addEventListener("toggle", () => {
+      if (details.open) reveladaAntes = true;
+    });
+
+    function restaurar() {
+      if (!predId) return;
+      const yaAcertada = localStorage.getItem(`${PREFIX}pred:${predId}`) === "1";
+      const txtGuardado = keyTexto ? localStorage.getItem(keyTexto) : null;
+      if (txtGuardado !== null) {
+        input!.value = txtGuardado;
+      } else if (!yaAcertada) {
+        input!.value = "";
+      }
+      if (yaAcertada) {
+        statusEl!.textContent = "¡Predicción exacta! (+5 XP)";
+        statusEl!.dataset.ok = "1";
+      } else {
+        statusEl!.textContent = "Tras anotar en papel · +5 XP al acertar";
+        delete statusEl!.dataset.ok;
+        diffList!.hidden = true;
+        diffList!.innerHTML = "";
+      }
+    }
+
+    btnCheck.addEventListener("click", () => {
+      const textoUsuario = input.value.trimEnd();
+      if (!textoUsuario.trim()) {
+        sonarEfecto("repasar");
+        statusEl.textContent = "Escribe primero tu predicción antes de comparar";
+        return;
+      }
+
+      if (keyTexto) localStorage.setItem(keyTexto, textoUsuario);
+
+      const lineasUsuario = textoUsuario.split(/\r?\n/);
+      const maxLineas = Math.max(lineasEsperadas.length, lineasUsuario.length);
+      let todasCoinciden = lineasUsuario.length === lineasEsperadas.length;
+
+      diffList.innerHTML = "";
+      for (let i = 0; i < maxLineas; i++) {
+        const esp = lineasEsperadas[i];
+        const usr = lineasUsuario[i];
+        const li = document.createElement("li");
+
+        const espNorm = esp !== undefined ? normalizarLinea(esp) : null;
+        const usrNorm = usr !== undefined ? normalizarLinea(usr) : null;
+
+        // Permitir coincidencia flexible en errores (ej. escribir "ReferenceError" para una línea ReferenceError: ...)
+        const esErrorCoincidente =
+          espNorm !== null &&
+          usrNorm !== null &&
+          espNorm.includes("Error") &&
+          usrNorm.length >= 8 &&
+          espNorm.toLowerCase().startsWith(usrNorm.toLowerCase().split(":")[0]);
+
+        const ok = (espNorm !== null && usrNorm === espNorm) || esErrorCoincidente;
+        if (!ok) todasCoinciden = false;
+
+        li.className = ok ? "rd-diff-item ok" : "rd-diff-item fail";
+        const tag = document.createElement("span");
+        tag.className = "rd-diff-tag";
+        tag.textContent = ok ? `Línea ${i + 1} · Correcta` : `Línea ${i + 1} · Revisar`;
+
+        const msg = document.createElement("code");
+        msg.className = "rd-diff-code";
+        if (ok) {
+          msg.textContent = usr ?? "";
+        } else if (usr === undefined) {
+          msg.textContent = "(faltó esta línea de salida)";
+        } else if (esp === undefined) {
+          msg.textContent = `«${usr}» (línea extra: Node ya se detuvo o imprimió menos líneas)`;
+        } else if (details.open) {
+          msg.textContent = `pusiste «${usr}» → Node imprime «${esp}»`;
+        } else {
+          msg.textContent = `pusiste «${usr}» · corrígela o abre la respuesta abajo`;
+        }
+
+        li.append(tag, msg);
+        diffList.appendChild(li);
+      }
+
+      diffList.hidden = false;
+
+      if (todasCoinciden) {
+        const yaTenia = predId && localStorage.getItem(`${PREFIX}pred:${predId}`) === "1";
+        if (predId && !reveladaAntes) {
+          registrarItemReversible(`pred:${predId}`, true);
+          if (!yaTenia) mostrarFlotanteXP(btnCheck, "+5 XP");
+        }
+        sonarEfecto("celebrar");
+        statusEl.textContent =
+          predId && !reveladaAntes
+            ? "¡Predicción exacta al primer intento! (+5 XP)"
+            : "¡Coincide con Node!";
+        statusEl.dataset.ok = "1";
+        details.open = true;
+      } else {
+        sonarEfecto("repasar");
+        statusEl.textContent =
+          "Hay diferencias: ajusta la línea marcada o despliega la explicación";
+        delete statusEl.dataset.ok;
+      }
+    });
+
+    btnClear.addEventListener("click", () => {
+      input.value = "";
+      diffList.hidden = true;
+      diffList.innerHTML = "";
+      details.open = false;
+      reveladaAntes = false;
+      if (keyTexto) localStorage.removeItem(keyTexto);
+      if (predId) registrarItemReversible(`pred:${predId}`, false);
+      statusEl.textContent = "Tras anotar en papel · +5 XP al acertar";
+      delete statusEl.dataset.ok;
+      sonarEfecto("pop");
+    });
+
+    window.addEventListener("roadmap:gamificacion", (ev) => {
+      const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "reset" || motivo === "import") {
+        restaurar();
+      }
+    });
+
+    restaurar();
+  });
+</script>
 
 <style>
+  .rd-pred-wrap {
+    margin: 1rem 0;
+  }
+
+  .rd-pred-box {
+    border: 1px solid var(--rd-border);
+    border-bottom: none;
+    border-radius: var(--rd-radius-md) var(--rd-radius-md) 0 0;
+    background: var(--rd-surface);
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .rd-pred-box + :global(details.rd-respuesta) {
+    margin-top: 0 !important;
+    border-top-left-radius: 0 !important;
+    border-top-right-radius: 0 !important;
+  }
+
+  .rd-pred-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-pred-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-pred-xp {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-pred-xp[data-ok="1"] {
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-pred-label {
+    display: block;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+
+  .rd-pred-input {
+    width: 100%;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-white);
+    resize: vertical;
+  }
+  .rd-pred-input:focus {
+    outline: 2px solid var(--sl-color-text-accent);
+    outline-offset: 1px;
+    border-color: var(--sl-color-accent);
+  }
+
+  .rd-pred-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .rd-pred-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.9rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  .rd-pred-btn:hover {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
+  }
+  .rd-pred-btn-primary {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-pred-btn-primary:hover {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: #ffffff;
+  }
+
+  .rd-pred-diff {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .rd-pred-diff :global(.rd-diff-item) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--rd-radius-sm);
+    font-size: var(--sl-text-xs);
+    border: 1px solid var(--rd-border);
+  }
+  .rd-pred-diff :global(.rd-diff-item.ok) {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-pred-diff :global(.rd-diff-item.fail) {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+  .rd-pred-diff :global(.rd-diff-tag) {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .rd-pred-diff :global(.rd-diff-code) {
+    font-family: var(--sl-font-mono);
+    background: transparent;
+    border: none;
+    padding: 0;
+    color: inherit;
+  }
+
   /* Anular padding-inline-start, borde izquierdo y summary::before que inyecta Starlight en .sl-markdown-content */
   :global(.sl-markdown-content) details.rd-respuesta {
     margin: 1rem 0;

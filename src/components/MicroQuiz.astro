@@ -1,0 +1,324 @@
+---
+/**
+ * Micro-laboratorio interactivo de fijación conceptual (45 segundos, antes de pasar a ejercicios).
+ * - Retroalimentación socrática inmediata con opción de reiniciar en cualquier momento.
+ * - Regla pedagógica (CLAUDE.md): evalúa exclusivamente comprensión del concepto, jamás soluciones de ejercicios.
+ */
+export interface PreguntaMicro {
+  pregunta: string;
+  codigo?: string;
+  opciones: string[];
+  correcta: number;
+  explicacion: string;
+}
+
+interface Props {
+  id: string;
+  titulo?: string;
+  preguntas: PreguntaMicro[];
+}
+
+const { id, titulo = "Chequeo rápido de concepto (45 s)", preguntas } = Astro.props;
+---
+
+<div class="rd-mquiz not-content" data-mquiz data-mquiz-id={id} role="region" aria-label={titulo}>
+  <div class="rd-mquiz-head">
+    <div class="rd-mquiz-title-group">
+      <span class="rd-mquiz-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="17"
+          height="17"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 2v4"></path>
+          <path d="m16.2 7.8 2.9-2.9"></path>
+          <path d="M18 12h4"></path>
+          <path d="m16.2 16.2 2.9 2.9"></path>
+          <path d="M12 18v4"></path>
+          <path d="m4.9 19.1 2.9-2.9"></path>
+          <path d="M2 12h4"></path>
+          <path d="m4.9 4.9 2.9 2.9"></path>
+        </svg>
+      </span>
+      <strong class="rd-mquiz-titulo">{titulo}</strong>
+    </div>
+    <div class="rd-mquiz-meta">
+      <span class="rd-mquiz-score" data-mquiz-score>
+        0 / {preguntas.length} resueltas
+      </span>
+      <button type="button" class="rd-mquiz-reset" data-mquiz-reset hidden>
+        Reintentar
+      </button>
+    </div>
+  </div>
+
+  <div class="rd-mquiz-list">
+    {preguntas.map((q, qIdx) => (
+      <div
+        class="rd-mquiz-item"
+        data-mquiz-item
+        data-correcta={q.correcta}
+        data-explicacion={q.explicacion}
+      >
+        <p class="rd-mquiz-q">
+          <span class="rd-mquiz-qnum">{qIdx + 1}.</span> {q.pregunta}
+        </p>
+        {q.codigo && <pre class="rd-mquiz-code"><code>{q.codigo}</code></pre>}
+        <div class="rd-mquiz-opts">
+          {q.opciones.map((op, opIdx) => (
+            <button type="button" class="rd-mquiz-opt" data-opt-idx={opIdx}>
+              <span>{op}</span>
+            </button>
+          ))}
+        </div>
+        <p class="rd-mquiz-fb" data-mquiz-fb hidden aria-live="polite" />
+      </div>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { sonarEfecto } from "../scripts/gamificacion";
+
+  document.querySelectorAll<HTMLDivElement>("[data-mquiz]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    const items = Array.from(root.querySelectorAll<HTMLDivElement>("[data-mquiz-item]"));
+    const scoreEl = root.querySelector<HTMLSpanElement>("[data-mquiz-score]")!;
+    const btnReset = root.querySelector<HTMLButtonElement>("[data-mquiz-reset]")!;
+
+    function actualizarConteo() {
+      let respondidas = 0;
+      let aciertos = 0;
+      items.forEach((it) => {
+        if (it.dataset.respondida === "1") {
+          respondidas++;
+          if (it.dataset.acerto === "1") aciertos++;
+        }
+      });
+      scoreEl.textContent =
+        respondidas === 0
+          ? `0 / ${items.length} resueltas`
+          : `${aciertos} / ${items.length} correctas`;
+      btnReset.hidden = respondidas === 0;
+    }
+
+    items.forEach((item) => {
+      const correcta = Number(item.dataset.correcta ?? 0);
+      const explicacion = item.dataset.explicacion ?? "";
+      const fb = item.querySelector<HTMLParagraphElement>("[data-mquiz-fb]")!;
+      const opts = Array.from(item.querySelectorAll<HTMLButtonElement>("[data-opt-idx]"));
+
+      opts.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.dataset.optIdx ?? -1);
+          const esCorrecta = idx === correcta;
+
+          item.dataset.respondida = "1";
+          item.dataset.acerto = esCorrecta ? "1" : "0";
+
+          opts.forEach((b) => {
+            const bIdx = Number(b.dataset.optIdx ?? -1);
+            b.classList.remove("elegida-ok", "elegida-fail", "era-correcta");
+            if (b === btn) {
+              b.classList.add(esCorrecta ? "elegida-ok" : "elegida-fail");
+            } else if (!esCorrecta && bIdx === correcta) {
+              b.classList.add("era-correcta");
+            }
+          });
+
+          fb.hidden = false;
+          fb.dataset.ok = esCorrecta ? "1" : "0";
+          fb.textContent = esCorrecta
+            ? `Exacto: ${explicacion}`
+            : `Revisa este detalle: ${explicacion}`;
+
+          sonarEfecto(esCorrecta ? "check" : "repasar");
+          actualizarConteo();
+        });
+      });
+    });
+
+    btnReset.addEventListener("click", () => {
+      items.forEach((item) => {
+        delete item.dataset.respondida;
+        delete item.dataset.acerto;
+        const fb = item.querySelector<HTMLParagraphElement>("[data-mquiz-fb]")!;
+        fb.hidden = true;
+        fb.textContent = "";
+        item
+          .querySelectorAll<HTMLButtonElement>("[data-opt-idx]")
+          .forEach((b) => b.classList.remove("elegida-ok", "elegida-fail", "era-correcta"));
+      });
+      sonarEfecto("pop");
+      actualizarConteo();
+    });
+  });
+</script>
+
+<style>
+  .rd-mquiz {
+    margin: 1.1rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
+  }
+
+  .rd-mquiz-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.7rem 1rem;
+    background: var(--rd-surface-elevated);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-mquiz-title-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .rd-mquiz-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 0.45rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-mquiz-titulo {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-mquiz-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .rd-mquiz-score {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-mquiz-reset {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-1);
+  }
+
+  .rd-mquiz-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rd-mquiz-item {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .rd-mquiz-item:last-child {
+    border-bottom: none;
+  }
+
+  .rd-mquiz-q {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  .rd-mquiz-qnum {
+    color: var(--sl-color-text-accent);
+    font-family: var(--sl-font-mono);
+  }
+
+  .rd-mquiz-code {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--rd-radius-sm);
+    background: var(--rd-surface-elevated);
+    border: 1px solid var(--rd-border);
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    color: var(--sl-color-accent-high);
+    overflow-x: auto;
+  }
+
+  .rd-mquiz-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rd-mquiz-opt {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.85rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    text-align: left;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+  .rd-mquiz-opt:hover {
+    border-color: var(--rd-border-strong);
+    background: var(--rd-surface-hover);
+  }
+  .rd-mquiz-opt.elegida-ok,
+  .rd-mquiz-opt.era-correcta {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-mquiz-opt.elegida-fail {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-mquiz-fb {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--rd-radius-sm);
+    font-size: var(--sl-text-xs);
+    line-height: 1.45;
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+    border: 1px solid var(--rd-amber);
+  }
+  .rd-mquiz-fb[data-ok="1"] {
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+    border-color: var(--rd-emerald);
+  }
+</style>

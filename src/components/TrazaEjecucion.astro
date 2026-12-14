@@ -1,0 +1,639 @@
+---
+/**
+ * Visualizador paso a paso de memoria (Stack, Heap, Scope, Hoisting y TDZ) 100% offline.
+ * - Funciona como un mini "Python Tutor" integrado en el concepto teórico.
+ * - Regla pedagógica (CLAUDE.md): usar exclusivamente con fragmentos conceptuales, NUNCA con soluciones de ejercicios.
+ */
+export interface VariableStack {
+  nombre: string;
+  valor: string;
+  ambito?: string;
+  estado?: "normal" | "nuevo" | "tdz" | "puntero";
+}
+
+export interface ObjetoHeap {
+  id: string;
+  contenido: string;
+  resaltado?: boolean;
+}
+
+export interface PasoTraza {
+  /** Número de línea activa (1..N). Usa 0 para representar la fase previa de Creación / Hoisting. */
+  linea: number;
+  fase?: string;
+  explicacion: string;
+  consola?: string;
+  stack: VariableStack[];
+  heap?: ObjetoHeap[];
+}
+
+interface Props {
+  titulo: string;
+  codigo: string[];
+  pasos: PasoTraza[];
+}
+
+const { titulo, codigo, pasos } = Astro.props;
+const payload = JSON.stringify(pasos);
+---
+
+<div
+  class="rd-traza not-content"
+  data-traza
+  data-pasos={payload}
+  role="region"
+  aria-label={`Simulador de memoria: ${titulo}`}
+>
+  <div class="rd-traza-header">
+    <div class="rd-traza-title-wrap">
+      <span class="rd-traza-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+          <rect x="9" y="9" width="6" height="6"></rect>
+          <path d="M15 2v2"></path>
+          <path d="M15 20v2"></path>
+          <path d="M2 15h2"></path>
+          <path d="M2 9h2"></path>
+          <path d="M20 15h2"></path>
+          <path d="M20 9h2"></path>
+          <path d="M9 2v2"></path>
+          <path d="M9 20v2"></path>
+        </svg>
+      </span>
+      <div>
+        <span class="rd-traza-kicker">Traza interactiva en memoria (offline)</span>
+        <strong class="rd-traza-titulo">{titulo}</strong>
+      </div>
+    </div>
+
+    <div class="rd-traza-controles">
+      <button type="button" class="rd-traza-btn" data-traza-prev aria-label="Paso anterior">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
+        Anterior
+      </button>
+      <span class="rd-traza-counter" data-traza-counter>
+        Paso 1 / {pasos.length}
+      </span>
+      <button
+        type="button"
+        class="rd-traza-btn rd-traza-btn-primary"
+        data-traza-next
+        aria-label="Siguiente paso"
+      >
+        Siguiente
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m9 18 6-6-6-6"></path>
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="rd-traza-btn"
+        data-traza-reset
+        aria-label="Reiniciar traza al paso 1"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="15"
+          height="15"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="rd-traza-grid">
+    <!-- Columna izquierda: código con flecha de ejecución -->
+    <div class="rd-traza-code-card">
+      <div class="rd-traza-subhead">
+        <span>Ejecución línea a línea</span>
+        <span class="rd-traza-fase" data-traza-fase>
+          Ejecución
+        </span>
+      </div>
+      <ol class="rd-traza-lines">
+        {codigo.map((lineaTxt, idx) => (
+          <li class="rd-traza-line" data-linea={idx + 1}>
+            <span class="rd-traza-num">{idx + 1}</span>
+            <code class="rd-traza-code">{lineaTxt || " "}</code>
+          </li>
+        ))}
+      </ol>
+    </div>
+
+    <!-- Columna derecha: Stack + Heap + Consola -->
+    <div class="rd-traza-mem-card">
+      <div class="rd-traza-mem-block">
+        <div class="rd-traza-subhead">
+          <span>Stack (Variables y alcances)</span>
+        </div>
+        <div class="rd-traza-stack" data-traza-stack></div>
+      </div>
+
+      <div class="rd-traza-mem-block" data-traza-heap-wrap hidden>
+        <div class="rd-traza-subhead">
+          <span>Heap (Objetos por referencia)</span>
+        </div>
+        <div class="rd-traza-heap" data-traza-heap></div>
+      </div>
+
+      <div class="rd-traza-mem-block" data-traza-console-wrap hidden>
+        <div class="rd-traza-subhead">
+          <span>Salida en consola (Node)</span>
+        </div>
+        <pre class="rd-traza-console" data-traza-console></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="rd-traza-explicacion" aria-live="polite">
+    <span class="rd-traza-exp-badge">Qué ocurre en este paso:</span>
+    <span data-traza-exp></span>
+  </div>
+</div>
+
+<script>
+  import type { PasoTraza } from "./TrazaEjecucion.astro";
+  import { sonarEfecto } from "../scripts/gamificacion";
+
+  document.querySelectorAll<HTMLDivElement>("[data-traza]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let pasos: PasoTraza[] = [];
+    try {
+      pasos = JSON.parse(root.dataset.pasos ?? "[]");
+    } catch {
+      pasos = [];
+    }
+    if (pasos.length === 0) return;
+
+    let actual = 0;
+    const btnPrev = root.querySelector<HTMLButtonElement>("[data-traza-prev]")!;
+    const btnNext = root.querySelector<HTMLButtonElement>("[data-traza-next]")!;
+    const btnReset = root.querySelector<HTMLButtonElement>("[data-traza-reset]")!;
+    const counter = root.querySelector<HTMLSpanElement>("[data-traza-counter]")!;
+    const faseEl = root.querySelector<HTMLSpanElement>("[data-traza-fase]")!;
+    const expEl = root.querySelector<HTMLSpanElement>("[data-traza-exp]")!;
+    const stackEl = root.querySelector<HTMLDivElement>("[data-traza-stack]")!;
+    const heapWrap = root.querySelector<HTMLDivElement>("[data-traza-heap-wrap]")!;
+    const heapEl = root.querySelector<HTMLDivElement>("[data-traza-heap]")!;
+    const consoleWrap = root.querySelector<HTMLDivElement>("[data-traza-console-wrap]")!;
+    const consoleEl = root.querySelector<HTMLPreElement>("[data-traza-console]")!;
+    const lineas = Array.from(root.querySelectorAll<HTMLLIElement>("[data-linea]"));
+
+    function pintar() {
+      const p = pasos[actual];
+      counter.textContent = `Paso ${actual + 1} / ${pasos.length}`;
+      btnPrev.disabled = actual === 0;
+      btnNext.disabled = actual === pasos.length - 1;
+
+      faseEl.textContent =
+        p.fase ?? (p.linea === 0 ? "Fase de creación (Hoisting)" : `Línea ${p.linea}`);
+      faseEl.dataset.creacion = p.linea === 0 ? "1" : "0";
+      expEl.textContent = p.explicacion;
+
+      lineas.forEach((li) => {
+        const num = Number(li.dataset.linea);
+        li.classList.toggle("activa", num === p.linea);
+      });
+
+      stackEl.innerHTML = "";
+      if (p.stack.length === 0) {
+        const vacio = document.createElement("span");
+        vacio.className = "rd-traza-vacio";
+        vacio.textContent = "Sin variables registradas aún";
+        stackEl.appendChild(vacio);
+      } else {
+        p.stack.forEach((v) => {
+          const row = document.createElement("div");
+          row.className = `rd-stack-row estado-${v.estado ?? "normal"}`;
+
+          const izq = document.createElement("div");
+          izq.className = "rd-stack-izq";
+          const nombre = document.createElement("code");
+          nombre.className = "rd-stack-name";
+          nombre.textContent = v.nombre;
+          izq.appendChild(nombre);
+
+          if (v.ambito) {
+            const amb = document.createElement("span");
+            amb.className = "rd-stack-scope";
+            amb.textContent = v.ambito;
+            izq.appendChild(amb);
+          }
+
+          const val = document.createElement("code");
+          val.className = "rd-stack-val";
+          val.textContent = v.valor;
+
+          row.append(izq, val);
+          stackEl.appendChild(row);
+        });
+      }
+
+      if (p.heap && p.heap.length > 0) {
+        heapWrap.hidden = false;
+        heapEl.innerHTML = "";
+        p.heap.forEach((h) => {
+          const box = document.createElement("div");
+          box.className = h.resaltado ? "rd-heap-box resaltado" : "rd-heap-box";
+          const idTag = document.createElement("span");
+          idTag.className = "rd-heap-id";
+          idTag.textContent = h.id;
+          const body = document.createElement("code");
+          body.className = "rd-heap-body";
+          body.textContent = h.contenido;
+          box.append(idTag, body);
+          heapEl.appendChild(box);
+        });
+      } else {
+        heapWrap.hidden = true;
+      }
+
+      if (p.consola) {
+        consoleWrap.hidden = false;
+        consoleEl.textContent = p.consola;
+      } else {
+        consoleWrap.hidden = true;
+      }
+    }
+
+    btnPrev.addEventListener("click", () => {
+      if (actual > 0) {
+        actual--;
+        sonarEfecto("pop");
+        pintar();
+      }
+    });
+
+    btnNext.addEventListener("click", () => {
+      if (actual < pasos.length - 1) {
+        actual++;
+        sonarEfecto("pop");
+        pintar();
+      }
+    });
+
+    btnReset.addEventListener("click", () => {
+      actual = 0;
+      sonarEfecto("pop");
+      pintar();
+    });
+
+    pintar();
+  });
+</script>
+
+<style>
+  .rd-traza {
+    margin: 1.15rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
+  }
+
+  .rd-traza-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.8rem 1rem;
+    background: var(--rd-surface-elevated);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-traza-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .rd-traza-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 0.55rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    flex-shrink: 0;
+  }
+
+  .rd-traza-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-traza-titulo {
+    display: block;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-traza-controles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .rd-traza-counter {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    padding: 0.2rem 0.55rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-traza-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-1);
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+  .rd-traza-btn:hover:not(:disabled) {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
+  }
+  .rd-traza-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .rd-traza-btn-primary {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-traza-btn-primary:hover:not(:disabled) {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: #ffffff;
+  }
+
+  .rd-traza-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16.5rem, 1fr));
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-traza-code-card {
+    padding: 0.8rem 0.95rem;
+    border-right: 1px solid var(--sl-color-hairline);
+  }
+  @media (max-width: 680px) {
+    .rd-traza-code-card {
+      border-right: none;
+      border-bottom: 1px solid var(--sl-color-hairline);
+    }
+  }
+
+  .rd-traza-mem-card {
+    padding: 0.8rem 0.95rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .rd-traza-subhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+    margin-bottom: 0.5rem;
+  }
+
+  .rd-traza-fase {
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-family: var(--sl-font-mono);
+  }
+  .rd-traza-fase[data-creacion="1"] {
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-traza-lines {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    overflow-x: auto;
+  }
+
+  .rd-traza-line {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.22rem 0.5rem;
+    border-radius: 0.35rem;
+    border-left: 3px solid transparent;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-traza-line.activa {
+    background: var(--sl-color-accent-low);
+    border-left-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+  .rd-traza-num {
+    min-width: 1.2rem;
+    text-align: right;
+    color: var(--sl-color-gray-4);
+    user-select: none;
+    font-size: 0.75rem;
+  }
+  .rd-traza-code {
+    white-space: pre;
+  }
+
+  .rd-traza-stack,
+  .rd-traza-heap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rd-traza-mem-card :global(.rd-traza-vacio) {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+    font-style: italic;
+  }
+
+  .rd-traza-mem-card :global(.rd-stack-row) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.38rem 0.65rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    font-size: var(--sl-text-xs);
+  }
+  .rd-traza-mem-card :global(.rd-stack-row.estado-nuevo) {
+    border-color: var(--rd-emerald);
+    background: var(--rd-emerald-bg);
+  }
+  .rd-traza-mem-card :global(.rd-stack-row.estado-tdz) {
+    border-color: var(--rd-amber);
+    background: var(--rd-amber-bg);
+  }
+  .rd-traza-mem-card :global(.rd-stack-row.estado-puntero) {
+    border-color: var(--rd-border-strong);
+  }
+  .rd-traza-mem-card :global(.rd-stack-izq) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .rd-traza-mem-card :global(.rd-stack-name) {
+    font-family: var(--sl-font-mono);
+    font-weight: 700;
+    color: var(--sl-color-white);
+  }
+  .rd-traza-mem-card :global(.rd-stack-scope) {
+    font-size: 0.68rem;
+    padding: 0.08rem 0.4rem;
+    border-radius: 999px;
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-traza-mem-card :global(.rd-stack-val) {
+    font-family: var(--sl-font-mono);
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+  }
+  .rd-traza-mem-card :global(.rd-stack-row.estado-tdz .rd-stack-val) {
+    color: var(--rd-amber-text);
+  }
+  .rd-traza-mem-card :global(.rd-stack-row.estado-nuevo .rd-stack-val) {
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-traza-mem-card :global(.rd-heap-box) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px dashed var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+  }
+  .rd-traza-mem-card :global(.rd-heap-box.resaltado) {
+    border-style: solid;
+    border-color: var(--rd-emerald);
+    background: var(--rd-emerald-bg);
+  }
+  .rd-traza-mem-card :global(.rd-heap-id) {
+    font-weight: 700;
+    color: var(--sl-color-text-accent);
+  }
+  .rd-traza-mem-card :global(.rd-heap-body) {
+    color: var(--sl-color-white);
+  }
+
+  .rd-traza-console {
+    margin: 0;
+    padding: 0.45rem 0.65rem;
+    border-radius: var(--rd-radius-sm);
+    background: var(--sl-color-black);
+    border: 1px solid var(--rd-border);
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--rd-emerald-text);
+    white-space: pre-wrap;
+  }
+
+  .rd-traza-explicacion {
+    padding: 0.75rem 1rem;
+    background: var(--rd-surface-elevated);
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-1);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    align-items: baseline;
+  }
+  .rd-traza-exp-badge {
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+</style>

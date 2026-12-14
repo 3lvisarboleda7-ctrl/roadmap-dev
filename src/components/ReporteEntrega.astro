@@ -1,0 +1,300 @@
+---
+/**
+ * Generador automático de Reporte de Entrega en Markdown (1 clic al portapapeles).
+ * - Recopila los tiempos reales de <Cronometro id="...">, puntajes estimados (0/1/2),
+ *   pistas abiertas en Coach Clawd (`roadmap-dev:pista:<id>`) y estado de <Checklist>.
+ */
+export interface ItemReporteEjercicio {
+  id: string;
+  nombre: string;
+  metaMinutos: number;
+  pistaId?: string;
+}
+
+interface Props {
+  claseId: string;
+  tituloClase: string;
+  conPuntaje?: boolean;
+  ejercicios: ItemReporteEjercicio[];
+}
+
+const { claseId, tituloClase, conPuntaje = false, ejercicios } = Astro.props;
+const payload = JSON.stringify({ claseId, tituloClase, conPuntaje, ejercicios });
+---
+
+<div class="rd-reporte not-content" data-reporte data-payload={payload}>
+  <div class="rd-reporte-head">
+    <div>
+      <span class="rd-reporte-kicker">Resumen listo para tu corrección</span>
+      <strong class="rd-reporte-title">Generador automático de tiempos y entrega</strong>
+    </div>
+    <button type="button" class="rd-reporte-copy" data-reporte-copy>
+      <svg
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+      </svg>
+      <span data-copy-label>Copiar resumen para el chat</span>
+    </button>
+  </div>
+
+  <label class="rd-reporte-nota-wrap">
+    <span class="rd-reporte-nota-label">Observaciones o dudas al resolver (opcional):</span>
+    <input
+      type="text"
+      class="rd-reporte-nota-input"
+      placeholder="Ej. En el ejercicio 4 hice primero fuerza bruta y me faltó optimizar…"
+      data-reporte-nota
+    />
+  </label>
+
+  <pre class="rd-reporte-pre" data-reporte-pre></pre>
+</div>
+
+<script>
+  import type { ItemReporteEjercicio } from "./ReporteEntrega.astro";
+  import {
+    PREFIX,
+    fechaLocalISO,
+    leerPuntajeEjercicio,
+    leerTiempoCrono,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
+  interface PayloadReporte {
+    claseId: string;
+    tituloClase: string;
+    conPuntaje: boolean;
+    ejercicios: ItemReporteEjercicio[];
+  }
+
+  function fmtTiempo(seg: number | null, metaMin: number): string {
+    if (!seg || seg <= 0) return `sin cronometrar (meta ${metaMin}m)`;
+    const m = Math.floor(seg / 60);
+    const s = String(seg % 60).padStart(2, "0");
+    return `${m}m ${s}s (meta ${metaMin}m)`;
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-reporte]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let cfg: PayloadReporte | null = null;
+    try {
+      cfg = JSON.parse(root.dataset.payload ?? "null");
+    } catch {
+      cfg = null;
+    }
+    if (!cfg) return;
+
+    const pre = root.querySelector<HTMLPreElement>("[data-reporte-pre]")!;
+    const btnCopy = root.querySelector<HTMLButtonElement>("[data-reporte-copy]")!;
+    const copyLabel = root.querySelector<HTMLSpanElement>("[data-copy-label]")!;
+    const notaInput = root.querySelector<HTMLInputElement>("[data-reporte-nota]")!;
+    const keyNota = `${PREFIX}nota-entrega:${cfg.claseId}`;
+
+    notaInput.value = localStorage.getItem(keyNota) ?? "";
+
+    function construirMarkdown(): string {
+      if (!cfg) return "";
+      const totalChecks = Number(localStorage.getItem(`${PREFIX}total:${cfg.claseId}`) ?? 0);
+      let checksHechos = 0;
+      for (let i = 0; i < totalChecks; i++) {
+        if (localStorage.getItem(`${PREFIX}check:${cfg.claseId}:${i}`) === "1") checksHechos++;
+      }
+
+      let totalSeg = 0;
+      let sumaPuntaje = 0;
+      let cantPuntaje = 0;
+
+      const lineasEj = cfg.ejercicios.map((ej) => {
+        const seg = leerTiempoCrono(ej.id);
+        if (seg) totalSeg += seg;
+        const tiempoTxt = fmtTiempo(seg, ej.metaMinutos);
+
+        const pId = ej.pistaId ?? ej.id;
+        const pistasUsadas = Number(localStorage.getItem(`${PREFIX}pista:${pId}`) ?? 0) || 0;
+        const pistaTxt = cfg.conPuntaje ? "" : ` · Pistas Clawd: ${pistasUsadas}/2`;
+
+        if (cfg.conPuntaje) {
+          const pt = leerPuntajeEjercicio(ej.id);
+          if (pt !== null) {
+            sumaPuntaje += pt;
+            cantPuntaje++;
+          }
+          const ptTxt = pt !== null ? ` · Puntaje estimado: ${pt}/2` : " · Puntaje: sin anotar";
+          return `- **${ej.nombre}:** ${tiempoTxt}${ptTxt}`;
+        }
+
+        return `- **${ej.nombre}:** ${tiempoTxt}${pistaTxt}`;
+      });
+
+      const totMin = Math.floor(totalSeg / 60);
+      const totRest = totalSeg % 60;
+      const resumenTiempo =
+        totalSeg > 0 ? `${totMin} min ${totRest} s cronometrados` : "pendiente de cronometrar";
+
+      const encabezado = [
+        `### Entrega · ${cfg.tituloClase}`,
+        `- **Fecha:** ${fechaLocalISO()}`,
+        `- **Checklist:** ${checksHechos}/${totalChecks} pasos marcados`,
+        `- **Tiempo total registrado:** ${resumenTiempo}`,
+      ];
+
+      if (cfg.conPuntaje && cantPuntaje > 0) {
+        encabezado.push(
+          `- **Autoevaluación estimada:** ${sumaPuntaje}/${cfg.ejercicios.length * 2}`,
+        );
+      }
+
+      const nota = notaInput.value.trim();
+      if (nota) {
+        encabezado.push(`- **Notas / dudas:** ${nota}`);
+      }
+
+      return [...encabezado, "", "#### Detalle por bloque / ejercicio", ...lineasEj].join("\n");
+    }
+
+    function refrescar() {
+      if (cfg) {
+        notaInput.value = localStorage.getItem(keyNota) ?? "";
+      }
+      pre.textContent = construirMarkdown();
+    }
+
+    notaInput.addEventListener("input", () => {
+      const val = notaInput.value;
+      if (val.trim()) localStorage.setItem(keyNota, val);
+      else localStorage.removeItem(keyNota);
+      pre.textContent = construirMarkdown();
+    });
+
+    btnCopy.addEventListener("click", async () => {
+      const md = construirMarkdown();
+      try {
+        await navigator.clipboard.writeText(md);
+        sonarEfecto("check");
+        copyLabel.textContent = "¡Copiado al portapapeles!";
+        btnCopy.classList.add("copiado");
+        window.setTimeout(() => {
+          copyLabel.textContent = "Copiar resumen para el chat";
+          btnCopy.classList.remove("copiado");
+        }, 2400);
+      } catch {
+        copyLabel.textContent = "Selecciona el texto de abajo para copiar";
+      }
+    });
+
+    window.addEventListener("roadmap:gamificacion", refrescar);
+    document.addEventListener("change", refrescar);
+    refrescar();
+  });
+</script>
+
+<style>
+  .rd-reporte {
+    margin: 1.1rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    padding: 0.95rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .rd-reporte-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .rd-reporte-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-reporte-title {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-reporte-copy {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.95rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--sl-color-text-accent);
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  .rd-reporte-copy:hover {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: #ffffff;
+  }
+  .rd-reporte-copy.copiado {
+    background: var(--rd-emerald);
+    border-color: var(--rd-emerald);
+    color: #052e16;
+  }
+
+  .rd-reporte-nota-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .rd-reporte-nota-label {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-reporte-nota-input {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    font-size: var(--sl-text-sm);
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-white);
+  }
+
+  .rd-reporte-pre {
+    margin: 0;
+    padding: 0.75rem 0.85rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-1);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+</style>

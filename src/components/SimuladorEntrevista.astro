@@ -1,0 +1,616 @@
+---
+/**
+ * Simulador interactivo de entrevista técnica a ciegas con grabadora de voz 100% local.
+ * - Oculta las repreguntas y las lanza de una en una (en orden o al azar) con cronómetro.
+ * - Permite grabar la respuesta hablada en la memoria del navegador (MediaRecorder, 0 servidores, 0 IA)
+ *   para escucharse y detectar muletillas o vacíos, seguido de una rúbrica STAR / Arquitectura.
+ */
+export interface RepreguntaEntrevista {
+  categoria: string;
+  enunciado: string;
+  criterios: string[];
+}
+
+interface Props {
+  proyectoId: string;
+  minutosPorPregunta?: number;
+  preguntas: RepreguntaEntrevista[];
+}
+
+const { proyectoId, minutosPorPregunta = 4, preguntas } = Astro.props;
+const payload = JSON.stringify({ proyectoId, minutosPorPregunta, preguntas });
+---
+
+<div class="rd-sim not-content" data-sim data-payload={payload}>
+  <div class="rd-sim-header">
+    <div class="rd-sim-title-wrap">
+      <span class="rd-sim-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          width="19"
+          height="19"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" x2="12" y1="19" y2="22"></line>
+        </svg>
+      </span>
+      <div>
+        <span class="rd-sim-kicker">Modo entrevistador en vivo (sin notas)</span>
+        <strong class="rd-sim-title">
+          Simulador a ciegas · {minutosPorPregunta} min por repregunta + autograbación local
+        </strong>
+      </div>
+    </div>
+
+    <div class="rd-sim-launch">
+      <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-next>
+        Sacar repregunta en orden
+      </button>
+      <button type="button" class="rd-sim-btn" data-sim-random>
+        Al azar
+      </button>
+    </div>
+  </div>
+
+  <div class="rd-sim-idle" data-sim-idle>
+    Pulsa <strong>Sacar repregunta</strong> cuando estés listo para responder en voz alta sin mirar
+    apuntes. Tu grabación nunca sale de este navegador.
+  </div>
+
+  <div class="rd-sim-stage" data-sim-stage hidden>
+    <div class="rd-sim-qhead">
+      <span class="rd-sim-cat" data-sim-cat></span>
+      <span class="rd-sim-progress" data-sim-progress></span>
+    </div>
+
+    <p class="rd-sim-enunciado" data-sim-enunciado></p>
+
+    <!-- Cronómetro de la repregunta + Grabadora local -->
+    <div class="rd-sim-hud">
+      <div class="rd-sim-timer-box">
+        <span class="rd-sim-time" data-sim-time>
+          04:00
+        </span>
+        <button type="button" class="rd-sim-btn" data-sim-pause>
+          Pausar reloj
+        </button>
+      </div>
+
+      <div class="rd-sim-audio-box">
+        <button type="button" class="rd-sim-btn rd-sim-btn-rec" data-sim-rec>
+          <span class="rd-rec-dot" aria-hidden="true"></span>
+          <span data-sim-rec-label>Grabar mi voz (local)</span>
+        </button>
+        <audio class="rd-sim-player" controls data-sim-player hidden></audio>
+        <button type="button" class="rd-sim-btn" data-sim-discard hidden>
+          Descartar audio
+        </button>
+      </div>
+    </div>
+
+    <p class="rd-sim-mic-msg" data-sim-mic-msg hidden aria-live="polite"></p>
+
+    <div class="rd-sim-bar-track" aria-hidden="true">
+      <div class="rd-sim-bar-fill" data-sim-bar style="transform: scaleX(1)"></div>
+    </div>
+
+    <!-- Rúbrica de autoevaluación (se despliega tras responder) -->
+    <div class="rd-sim-rubrica-wrap">
+      <button type="button" class="rd-sim-btn" data-sim-toggle-rubrica>
+        Terminé de hablar · abrir rúbrica de verificación
+      </button>
+
+      <div class="rd-sim-rubrica" data-sim-rubrica hidden>
+        <span class="rd-sim-rubrica-title">
+          Escucha tu audio (o repasa lo dicho) y marca qué cubriste con claridad:
+        </span>
+        <ul class="rd-sim-checks" data-sim-criterios></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import type { RepreguntaEntrevista } from "./SimuladorEntrevista.astro";
+  import { sonarEfecto } from "../scripts/gamificacion";
+
+  interface SimPayload {
+    proyectoId: string;
+    minutosPorPregunta: number;
+    preguntas: RepreguntaEntrevista[];
+  }
+
+  function fmtReloj(seg: number): string {
+    const neg = seg < 0;
+    const abs = Math.abs(seg);
+    const m = String(Math.floor(abs / 60)).padStart(2, "0");
+    const s = String(abs % 60).padStart(2, "0");
+    return neg ? `+${m}:${s}` : `${m}:${s}`;
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-sim]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let cfg: SimPayload | null = null;
+    try {
+      cfg = JSON.parse(root.dataset.payload ?? "null");
+    } catch {
+      cfg = null;
+    }
+    if (!cfg || cfg.preguntas.length === 0) return;
+
+    const durSeg = Math.max(30, Math.round(cfg.minutosPorPregunta * 60));
+
+    const btnNext = root.querySelector<HTMLButtonElement>("[data-sim-next]")!;
+    const btnRandom = root.querySelector<HTMLButtonElement>("[data-sim-random]")!;
+    const idleBox = root.querySelector<HTMLDivElement>("[data-sim-idle]")!;
+    const stageBox = root.querySelector<HTMLDivElement>("[data-sim-stage]")!;
+    const catEl = root.querySelector<HTMLSpanElement>("[data-sim-cat]")!;
+    const progEl = root.querySelector<HTMLSpanElement>("[data-sim-progress]")!;
+    const enunciadoEl = root.querySelector<HTMLParagraphElement>("[data-sim-enunciado]")!;
+    const timeEl = root.querySelector<HTMLSpanElement>("[data-sim-time]")!;
+    const btnPause = root.querySelector<HTMLButtonElement>("[data-sim-pause]")!;
+    const barEl = root.querySelector<HTMLDivElement>("[data-sim-bar]")!;
+
+    const btnRec = root.querySelector<HTMLButtonElement>("[data-sim-rec]")!;
+    const recLabel = root.querySelector<HTMLSpanElement>("[data-sim-rec-label]")!;
+    const player = root.querySelector<HTMLAudioElement>("[data-sim-player]")!;
+    const btnDiscard = root.querySelector<HTMLButtonElement>("[data-sim-discard]")!;
+    const micMsg = root.querySelector<HTMLParagraphElement>("[data-sim-mic-msg]")!;
+
+    const btnRubrica = root.querySelector<HTMLButtonElement>("[data-sim-toggle-rubrica]")!;
+    const rubricaBox = root.querySelector<HTMLDivElement>("[data-sim-rubrica]")!;
+    const criteriosList = root.querySelector<HTMLUListElement>("[data-sim-criterios]")!;
+
+    let idxOrden = -1;
+    let corriendo = false;
+    let acumuladoMs = 0;
+    let inicioMs = 0;
+    let timerId: number | undefined;
+    let avisado = false;
+
+    let mediaRecorder: MediaRecorder | null = null;
+    let mediaStream: MediaStream | null = null;
+    let audioChunks: BlobPart[] = [];
+    let audioUrlActual: string | null = null;
+
+    function liberarMicrofono() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        try {
+          mediaRecorder.stop();
+        } catch {
+          // Ignorar
+        }
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      btnRec.classList.remove("grabando");
+      recLabel.textContent = "Grabar mi voz (local)";
+    }
+
+    function limpiarAudioPrevio() {
+      liberarMicrofono();
+      if (audioUrlActual) {
+        URL.revokeObjectURL(audioUrlActual);
+        audioUrlActual = null;
+      }
+      player.removeAttribute("src");
+      player.hidden = true;
+      btnDiscard.hidden = true;
+      micMsg.hidden = true;
+    }
+
+    function actualizarReloj() {
+      const transMs = acumuladoMs + (corriendo ? Date.now() - inicioMs : 0);
+      const rest = durSeg - Math.floor(transMs / 1000);
+      timeEl.textContent = fmtReloj(rest);
+      const ratio = Math.max(0, Math.min(1, (durSeg * 1000 - transMs) / (durSeg * 1000)));
+      barEl.style.transform = `scaleX(${ratio})`;
+      if (rest <= 0 && !avisado) {
+        avisado = true;
+        sonarEfecto("repasar");
+      }
+    }
+
+    function mostrarPregunta(idx: number) {
+      if (!cfg) return;
+      const q = cfg.preguntas[idx];
+      limpiarAudioPrevio();
+      window.clearInterval(timerId);
+
+      idleBox.hidden = true;
+      stageBox.hidden = false;
+      rubricaBox.hidden = true;
+
+      catEl.textContent = q.categoria;
+      progEl.textContent = `Pregunta ${idx + 1} de ${cfg.preguntas.length}`;
+      enunciadoEl.textContent = q.enunciado;
+
+      criteriosList.innerHTML = "";
+      const baseRubrica = [
+        "Respondí directo al punto antes de extenderme en detalles secundarios",
+        "Mencioné mi decisión técnica concreta y su trade-off (qué gané y qué sacrifiqué)",
+        ...q.criterios,
+      ];
+      baseRubrica.forEach((c) => {
+        const li = document.createElement("li");
+        const label = document.createElement("label");
+        label.className = "rd-sim-check-label";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        const span = document.createElement("span");
+        span.textContent = c;
+        label.append(cb, span);
+        li.appendChild(label);
+        criteriosList.appendChild(li);
+      });
+
+      acumuladoMs = 0;
+      inicioMs = Date.now();
+      corriendo = true;
+      avisado = false;
+      btnPause.textContent = "Pausar reloj";
+      actualizarReloj();
+      timerId = window.setInterval(actualizarReloj, 250);
+      sonarEfecto("reto");
+    }
+
+    btnNext.addEventListener("click", () => {
+      if (!cfg) return;
+      idxOrden = (idxOrden + 1) % cfg.preguntas.length;
+      mostrarPregunta(idxOrden);
+    });
+
+    btnRandom.addEventListener("click", () => {
+      if (!cfg) return;
+      let nuevo = Math.floor(Math.random() * cfg.preguntas.length);
+      if (cfg.preguntas.length > 1 && nuevo === idxOrden) {
+        nuevo = (nuevo + 1) % cfg.preguntas.length;
+      }
+      idxOrden = nuevo;
+      mostrarPregunta(nuevo);
+    });
+
+    btnPause.addEventListener("click", () => {
+      if (corriendo) {
+        acumuladoMs += Date.now() - inicioMs;
+        corriendo = false;
+        window.clearInterval(timerId);
+        btnPause.textContent = "Reanudar reloj";
+        actualizarReloj();
+      } else {
+        inicioMs = Date.now();
+        corriendo = true;
+        btnPause.textContent = "Pausar reloj";
+        timerId = window.setInterval(actualizarReloj, 250);
+      }
+    });
+
+    btnRec.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+
+      if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") {
+        micMsg.hidden = false;
+        micMsg.textContent =
+          "Tu navegador no soporta grabación local de audio. Practica en voz alta usando el cronómetro y la rúbrica.";
+        return;
+      }
+
+      try {
+        limpiarAudioPrevio();
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(mediaStream);
+
+        mediaRecorder.addEventListener("dataavailable", (e) => {
+          if (e.data.size > 0) audioChunks.push(e.data);
+        });
+
+        mediaRecorder.addEventListener("stop", () => {
+          if (mediaStream) {
+            mediaStream.getTracks().forEach((t) => t.stop());
+            mediaStream = null;
+          }
+          btnRec.classList.remove("grabando");
+          recLabel.textContent = "Regrabar voz";
+          if (audioChunks.length > 0) {
+            const blob = new Blob(audioChunks, { type: mediaRecorder?.mimeType || "audio/webm" });
+            audioUrlActual = URL.createObjectURL(blob);
+            player.src = audioUrlActual;
+            player.hidden = false;
+            btnDiscard.hidden = false;
+          }
+        });
+
+        mediaRecorder.start();
+        btnRec.classList.add("grabando");
+        recLabel.textContent = "Detener grabación";
+        micMsg.hidden = true;
+      } catch {
+        micMsg.hidden = false;
+        micMsg.textContent =
+          "Permiso de micrófono no concedido. Puedes responder en voz alta igualmente con el reloj.";
+      }
+    });
+
+    btnDiscard.addEventListener("click", () => {
+      limpiarAudioPrevio();
+      sonarEfecto("pop");
+    });
+
+    btnRubrica.addEventListener("click", () => {
+      if (corriendo) {
+        acumuladoMs += Date.now() - inicioMs;
+        corriendo = false;
+        window.clearInterval(timerId);
+        btnPause.textContent = "Reanudar reloj";
+      }
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+      }
+      rubricaBox.hidden = !rubricaBox.hidden;
+      sonarEfecto("pop");
+    });
+  });
+</script>
+
+<style>
+  .rd-sim {
+    margin: 1.15rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
+  }
+
+  .rd-sim-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    background: var(--rd-surface-elevated);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-sim-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .rd-sim-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.55rem;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    flex-shrink: 0;
+  }
+
+  .rd-sim-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-sim-title {
+    display: block;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-launch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rd-sim-idle {
+    padding: 0.9rem 1rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-sim-stage {
+    padding: 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .rd-sim-qhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-sim-cat {
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-sim-progress {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .rd-sim-enunciado {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.55;
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--rd-radius-md);
+    background: var(--rd-surface-elevated);
+    border: 1px solid var(--rd-border);
+  }
+
+  .rd-sim-timer-box,
+  .rd-sim-audio-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .rd-sim-time {
+    font-family: var(--sl-font-mono);
+    font-size: 1.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.85rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-1);
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+  .rd-sim-btn:hover {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
+  }
+  .rd-sim-btn-primary {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+  .rd-sim-btn-primary:hover {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: #ffffff;
+  }
+
+  .rd-rec-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 999px;
+    background: #ef4444;
+  }
+  .rd-sim-btn-rec.grabando {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.14);
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-player {
+    height: 2.4rem;
+    max-width: 15rem;
+  }
+
+  .rd-sim-mic-msg {
+    margin: 0;
+    font-size: var(--sl-text-xs);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-sim-bar-track {
+    width: 100%;
+    height: 0.3rem;
+    background: var(--sl-color-gray-5);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .rd-sim-bar-fill {
+    width: 100%;
+    height: 100%;
+    background: var(--sl-color-accent);
+    transform-origin: left center;
+    transition: transform 250ms linear;
+  }
+
+  .rd-sim-rubrica-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .rd-sim-rubrica {
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+  }
+
+  .rd-sim-rubrica-title {
+    display: block;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    color: var(--sl-color-white);
+    margin-bottom: 0.5rem;
+  }
+
+  .rd-sim-checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .rd-sim-checks :global(.rd-sim-check-label) {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 2.4rem;
+    cursor: pointer;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-1);
+  }
+  .rd-sim-checks :global(input[type="checkbox"]) {
+    width: 1.15rem;
+    height: 1.15rem;
+    accent-color: var(--rd-emerald);
+    flex-shrink: 0;
+  }
+</style>

@@ -7,12 +7,17 @@ sidebar:
 ---
 
 import { Aside, Tabs, TabItem } from "@astrojs/starlight/components";
+import Calentamiento from "../../../components/Calentamiento.astro";
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
+import MicroQuiz from "../../../components/MicroQuiz.astro";
+import MisionParalela from "../../../components/MisionParalela.astro";
 import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
 import Respuesta from "../../../components/Respuesta.astro";
+import TrazaEjecucion from "../../../components/TrazaEjecucion.astro";
 
-Fase N, semana N. Unas N horas, sin IA y con cronómetro. Sigue los bloques en orden y anota cuánto tardas en cada ejercicio.
+Fase N, semana N. Unas N horas en la clase más tus dos bloques paralelos al final (~10 h semanales en total), sin IA y con cronómetro. Sigue los bloques en orden y usa los cronómetros de cada ejercicio para guardar tus tiempos.
 
 ## Introducción: [título con gancho]
 
@@ -29,13 +34,14 @@ timeline
 
 ## Calentamiento (10 min)
 
-<Cronometro minutos={10} titulo="Calentamiento" />
-
-Rehaz desde cero, en papel, [un ejercicio ya resuelto: primero los que tengan repaso pendiente en Progreso].
+<Calentamiento
+  idCrono="cNN-calentamiento"
+  sugerencia="Rehaz desde cero, en papel, [un ejercicio ya resuelto de una clase anterior si no tienes repasos pendientes en tu cola de sábados]."
+/>
 
 ## Antes de empezar
 
-La clase va en N bloques, uno por concepto. En cada bloque lees el concepto, predices en papel qué imprime su código y lo compruebas con `node`. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final hay un cierre con ejercicios que mezclan varios conceptos.
+La clase va en N bloques, uno por concepto. En cada bloque lees el concepto, recorres su traza si aplica, predices en papel qué imprime su código y comparas tu predicción línea por línea antes de abrir la explicación. Recién después haces sus ejercicios: primero los de fuentes libres y luego los propios. Al final tienes el cierre y las pistas paralelas integradas de la semana.
 
 ### Fuentes libres
 
@@ -60,11 +66,23 @@ test("[qué comprueba]", () => {
 
 [Una idea por párrafo. Frases cortas.]
 
-[Diagrama Mermaid si ayuda a ver la idea. Nunca uno que muestre la solución de un ejercicio.]
+[Diagrama Mermaid o `<TrazaEjecucion />` si ayuda a visualizar memoria/flujo del concepto teórico. NUNCA uno que muestre la solución de un ejercicio.]
 
 ```js
 // Ejemplo comentado: cada línea dice qué pasa y por qué
 ```
+
+<TrazaEjecucion
+  titulo="[Qué muestra esta traza conceptual]"
+  codigo={["[línea 1 del ejemplo conceptual]", "[línea 2 del ejemplo conceptual]"]}
+  pasos={[
+    {
+      linea: 1,
+      explicacion: "[Qué ocurre en memoria en este paso.]",
+      stack: [{ nombre: "[var]", valor: "[valor]", ambito: "Global", estado: "nuevo" }],
+    },
+  ]}
+/>
 
 **Dato curioso:** [opcional]
 
@@ -76,7 +94,7 @@ test("[qué comprueba]", () => {
 // Fragmento corto. La salida debe poder deducirse solo con el concepto del bloque.
 ```
 
-<Respuesta>
+<Respuesta id="cNN-pred-b1" esperado={"[Salida exacta comprobada con node]"}>
 
 ```text
 [Salida exacta, comprobada ejecutando el fragmento con node]
@@ -85,6 +103,19 @@ test("[qué comprueba]", () => {
 [Una o dos líneas que explican por qué.]
 
 </Respuesta>
+
+<MicroQuiz
+  id="cNN-quiz-b1"
+  titulo="Chequeo rápido · [Concepto] (45 s)"
+  preguntas={[
+    {
+      pregunta: "[Pregunta conceptual breve antes de pasar al código]",
+      opciones: ["[Opción A]", "[Opción B]"],
+      correcta: 0,
+      explicacion: "[Por qué es así, sin regalar ningún ejercicio.]",
+    },
+  ]}
+/>
 
 ### Ejercicios
 
@@ -96,15 +127,40 @@ test("[qué comprueba]", () => {
 
 - **[nombreFuncion] (N min).** [Enunciado con un ejemplo de entrada y salida.] [Cuántos tests escribir y cuál caso borde.]
 
+<Cronometro id="cNN-funcion" minutos={10} titulo="Ejercicio propio · [nombreFuncion]" />
+
 ## Cierre: ejercicios que mezclan conceptos
 
 Hazlos cuando termines los N bloques.
 
 - [[Ejercicio]]([enlace]) · [sitio] · N min
 
+## Pistas paralelas de esta semana (Semana N)
+
+<MisionParalela
+  semana="Semana N · Junto con Clase NN"
+  entrevistas={{
+    titulo: "[Simulacro semanal / Defensa de Proyecto NN / Depuración]",
+    tiempo: "[30–40 min]",
+    descripcion: "[Qué bloque concreto de la pista de Entrevistas corresponde a esta semana.]",
+    href: "/roadmap-dev/entrevistas/",
+    cta: "Abrir bloque de entrevista",
+    checklistId: "[proyecto-NN]",
+    totalEsperado: 3,
+  }}
+  aws={{
+    titulo: "[Curso N/7 · Nombre o hito cloud de la semana]",
+    tiempo: "1–2 h",
+    descripcion: "[Qué curso o práctica de AWS toca esta semana + resumen de 5 líneas sin mirar.]",
+    href: "/roadmap-dev/aws/",
+    cta: "Abrir bitácora AWS",
+    awsCursoId: "[aws-N-slug]",
+  }}
+/>
+
 ## Entrega
 
-- Chat: **"Clase NN · [Tema]"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y tus tiempos.
+- Chat: **"Clase NN · [Tema]"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y copia abajo tu reporte automático de tiempos.
 - **Fotos de tus hojas:** una foto clara por hoja, con la clase, el bloque y el ejercicio escritos arriba, enviada en tu chat principal con Claude.
 
 <Checklist
@@ -117,6 +173,16 @@ Hazlos cuando termines los N bloques.
     "Fotos enviadas, una por hoja",
     "Commits hechos",
     "Tiempos anotados",
+    "Pistas paralelas de la semana avanzadas (Entrevistas + AWS)",
+  ]}
+/>
+
+<ReporteEntrega
+  claseId="clase-NN"
+  tituloClase="Clase NN · [Tema]"
+  ejercicios={[
+    { id: "cNN-calentamiento", nombre: "Calentamiento en papel", metaMinutos: 10 },
+    { id: "cNN-funcion", nombre: "[nombreFuncion]", metaMinutos: 10 },
   ]}
 />
 
