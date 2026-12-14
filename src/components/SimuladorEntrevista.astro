@@ -146,14 +146,24 @@ const payload = JSON.stringify({
     </div>
   </div>
 
-  <!-- Pie del simulador: exportar todas las respuestas orales para evaluación en el chat -->
+  <!-- Pie del simulador: sincronización automática con el editor local + respaldo móvil -->
   <div class="rd-sim-footer">
-    <span class="rd-sim-summary" data-sim-summary>
-      0 repreguntas registradas aún
-    </span>
-    <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-copy-all>
-      Copiar mis respuestas orales para evaluación en el chat
-    </button>
+    <div class="rd-sim-foot-info">
+      <span class="rd-sim-bridge-pill" data-sim-bridge-pill hidden>
+        Conectado al editor · auto-guardado activo
+      </span>
+      <span class="rd-sim-summary" data-sim-summary>
+        0 repreguntas registradas aún
+      </span>
+    </div>
+    <div class="rd-sim-foot-actions">
+      <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-send-editor hidden>
+        Enviar directo al editor (sin copiar)
+      </button>
+      <button type="button" class="rd-sim-btn" data-sim-copy-all>
+        Copiar texto (modo celular)
+      </button>
+    </div>
   </div>
 </div>
 
@@ -164,6 +174,12 @@ const payload = JSON.stringify({
     leerRespuestasSimulador,
     sonarEfecto,
   } from "../scripts/gamificacion";
+  import {
+    type AudioEntregaLocal,
+    blobABase64,
+    consultarPuenteLocal,
+    enviarEntregaAlEditor,
+  } from "../scripts/puenteLocal";
 
   interface PreguntaLimpia {
     categoria: string;
@@ -309,8 +325,13 @@ const payload = JSON.stringify({
 
     const transStatus = root.querySelector<HTMLSpanElement>("[data-sim-trans-status]")!;
     const transInput = root.querySelector<HTMLTextAreaElement>("[data-sim-trans-input]")!;
+    const bridgePill = root.querySelector<HTMLSpanElement>("[data-sim-bridge-pill]")!;
     const summaryEl = root.querySelector<HTMLSpanElement>("[data-sim-summary]")!;
+    const btnSendEditor = root.querySelector<HTMLButtonElement>("[data-sim-send-editor]")!;
     const btnCopyAll = root.querySelector<HTMLButtonElement>("[data-sim-copy-all]")!;
+
+    let puenteActivo = false;
+    let debounceSync: number | undefined;
 
     let idxActual = -1;
     const visitadas = new Set<number>();
@@ -673,8 +694,13 @@ const payload = JSON.stringify({
             await guardarAudioIDB(claveAudio(idxGrabado), blob);
             if (idxActual === idxGrabado) {
               mostrarBlobEnReproductor(blob, idxGrabado);
-              transStatus.textContent = "Audio guardado en este dispositivo + transcripción lista";
+              transStatus.textContent = puenteActivo
+                ? "Sincronizando audio y transcripción con tu editor…"
+                : "Audio guardado en este dispositivo + transcripción lista";
               persistirPreguntaActual();
+              if (puenteActivo) {
+                void sincronizarConEditor(true);
+              }
             }
           }
         });
@@ -716,51 +742,146 @@ const payload = JSON.stringify({
       sonarEfecto("pop");
     });
 
-    transInput.addEventListener("input", () => {
-      transStatus.textContent = "Transcripción guardada";
-      persistirPreguntaActual();
-    });
-
-    btnCopyAll.addEventListener("click", async () => {
-      if (!cfg) return;
-      if (idxActual >= 0) persistirPreguntaActual();
+    function armarMarkdownOral(): string {
+      if (!cfg) return "";
       const guardadas = leerRespuestasSimulador(cfg.proyectoId);
-      if (guardadas.length === 0) {
-        sonarEfecto("repasar");
-        btnCopyAll.textContent = "Graba al menos una repregunta primero";
-        window.setTimeout(() => {
-          btnCopyAll.textContent = "Copiar mis respuestas orales para evaluación en el chat";
-        }, 2200);
-        return;
-      }
-
-      const bloques = [
+      if (guardadas.length === 0) return "";
+      return [
         `### Simulacro oral para evaluación del entrevistador · ${cfg.proyectoId}`,
         `Evalúa mis respuestas como entrevistador técnico estricto (claridad, precisión técnica, trade-offs, vacíos y puntaje 0–2 por repregunta):`,
         "",
         ...guardadas.map((g) => {
           const m = Math.floor(g.segundosUsados / 60);
           const s = String(g.segundosUsados % 60).padStart(2, "0");
-          const audioNota = g.tieneAudio ? " · (Audio .webm grabado)" : "";
+          const audioNota = g.tieneAudio
+            ? ` · (Audio guardado en audios/repregunta-${g.indice + 1}.webm)`
+            : "";
           return [
             `#### ${g.categoria} (${m}m ${s}s${audioNota})`,
             `**Pregunta:** ${g.enunciado}`,
             `**Mi respuesta transcrita:**`,
-            g.transcripcion || "_(Audio grabado sin texto transcrito; adjunto archivo .webm)_",
+            g.transcripcion || "_(Audio grabado sin texto transcrito; revisar archivo .webm)_",
             "",
           ].join("\n");
         }),
-      ];
+      ].join("\n");
+    }
+
+    async function sincronizarConEditor(silencioso = false) {
+      if (!cfg || !puenteActivo) return;
+      if (idxActual >= 0) persistirPreguntaActual();
+      const guardadas = leerRespuestasSimulador(cfg.proyectoId);
+      if (guardadas.length === 0) {
+        if (!silencioso) {
+          sonarEfecto("repasar");
+          btnSendEditor.textContent = "Graba una repregunta primero";
+          window.setTimeout(() => {
+            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+          }, 2200);
+        }
+        return;
+      }
+
+      const audios: AudioEntregaLocal[] = [];
+      for (const g of guardadas) {
+        if (!g.tieneAudio) continue;
+        const b = await leerAudioIDB(claveAudio(g.indice));
+        if (b) {
+          const base64 = await blobABase64(b);
+          audios.push({
+            numero: g.indice + 1,
+            mime: b.type || "audio/webm",
+            base64,
+          });
+        }
+      }
+
+      const res = await enviarEntregaAlEditor({
+        claseId: cfg.proyectoId,
+        markdown: armarMarkdownOral(),
+        datos: {
+          tipo: "simulacro-oral",
+          totalPreguntas: cfg.preguntas.length,
+          respuestas: guardadas,
+        },
+        audios,
+      });
+
+      if (res.ok) {
+        bridgePill.textContent = `Sincronizado en ${res.carpeta} (${audios.length} audio(s))`;
+        if (idxActual >= 0) {
+          transStatus.textContent = "Guardado automáticamente en tu editor (sin copiar/pegar)";
+        }
+        if (!silencioso) {
+          sonarEfecto("check");
+          btnSendEditor.textContent = '¡Ya está en tu editor! Dime en el chat: "Evalúame"';
+          window.setTimeout(() => {
+            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+          }, 3200);
+        }
+      }
+    }
+
+    transInput.addEventListener("input", () => {
+      transStatus.textContent = puenteActivo
+        ? "Guardando cambios en tu editor…"
+        : "Transcripción guardada";
+      persistirPreguntaActual();
+      if (puenteActivo) {
+        window.clearTimeout(debounceSync);
+        debounceSync = window.setTimeout(() => {
+          void sincronizarConEditor(true);
+        }, 1000);
+      }
+    });
+
+    btnSendEditor.addEventListener("click", () => {
+      void sincronizarConEditor(false);
+    });
+
+    btnCopyAll.addEventListener("click", async () => {
+      if (!cfg) return;
+      if (idxActual >= 0) persistirPreguntaActual();
+      const md = armarMarkdownOral();
+      if (!md) {
+        sonarEfecto("repasar");
+        btnCopyAll.textContent = "Graba al menos una repregunta primero";
+        window.setTimeout(() => {
+          btnCopyAll.textContent = puenteActivo
+            ? "Copiar texto (modo celular)"
+            : "Copiar mis respuestas orales para el chat";
+        }, 2200);
+        return;
+      }
 
       try {
-        await navigator.clipboard.writeText(bloques.join("\n"));
+        await navigator.clipboard.writeText(md);
         sonarEfecto("check");
-        btnCopyAll.textContent = "¡Copiado! Pégalo en el chat (y adjunta tus .webm si gustas)";
+        btnCopyAll.textContent = "¡Copiado al portapapeles!";
         window.setTimeout(() => {
-          btnCopyAll.textContent = "Copiar mis respuestas orales para evaluación en el chat";
-        }, 2800);
+          btnCopyAll.textContent = puenteActivo
+            ? "Copiar texto (modo celular)"
+            : "Copiar mis respuestas orales para el chat";
+        }, 2600);
       } catch {
-        btnCopyAll.textContent = "Usa el Reporte de Entrega al final de la página para copiar";
+        btnCopyAll.textContent = "Usa el Reporte de Entrega al final de la página";
+      }
+    });
+
+    void consultarPuenteLocal(cfg.proyectoId).then((est) => {
+      puenteActivo = est.conectado;
+      if (puenteActivo) {
+        bridgePill.hidden = false;
+        btnSendEditor.hidden = false;
+        btnCopyAll.classList.remove("rd-sim-btn-primary");
+        btnCopyAll.textContent = "Copiar texto (modo celular)";
+        // Si ya había grabaciones previas en IndexedDB/localStorage, sincronizarlas solas al instante
+        if (leerRespuestasSimulador(cfg!.proyectoId).length > 0) {
+          void sincronizarConEditor(true);
+        }
+      } else {
+        btnCopyAll.classList.add("rd-sim-btn-primary");
+        btnCopyAll.textContent = "Copiar mis respuestas orales para el chat";
       }
     });
 
@@ -1072,6 +1193,31 @@ const payload = JSON.stringify({
     padding: 0.75rem 1rem;
     background: var(--rd-surface-elevated);
     border-top: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-sim-foot-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .rd-sim-bridge-pill {
+    display: inline-flex;
+    align-self: flex-start;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--rd-emerald-bg);
+    border: 1px solid var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-sim-foot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
   }
 
   .rd-sim-summary {

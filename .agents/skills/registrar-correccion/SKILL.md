@@ -9,8 +9,9 @@ Elvis **nunca se autocalifica**. Toda revisión de código, respuestas orales, d
 
 ## Pasos
 
-1. **Audita la entrega completa antes de puntuar:**
-   - **Código y tests:** revisa el código pegado en el paquete de `<ReporteEntrega />` y/o lee directamente su carpeta en `c:\Users\arbol\projects\roadmap-practica\clase-NN\` (`ejercicios.js` y `ejercicios.test.js`). Ejecuta `node --test` y prueba casos borde adicionales (entradas vacías, `null`, tipos inesperados, mutación accidental, complejidad temporal/espacial).
+1. **Audita la entrega completa directamente desde `roadmap-practica` (sin pedirle a Elvis que copie ni pegue cuando trabaja en local):**
+   - **Paquete automático local (`entregas/<id>/`):** lee primero `c:\Users\arbol\projects\roadmap-practica\entregas\<id>\entrega.md`, `entrega.json` y escucha los archivos de voz en `c:\Users\arbol\projects\roadmap-practica\entregas\<id>\audios\repregunta-*.webm` (el puente local seguro de `astro dev` los guarda ahí automáticamente sin copiar/pegar). Si Elvis entregó desde el celular (GitHub Pages), usa el paquete pegado en el chat.
+   - **Código y tests:** lee directamente su carpeta en `c:\Users\arbol\projects\roadmap-practica\clase-NN\` (`ejercicios.js` y `ejercicios.test.js`, o el código incluido en la entrega). Ejecuta `node --test` y prueba casos borde adicionales (entradas vacías, `null`, tipos inesperados, mutación accidental, complejidad temporal/espacial).
    - **Voz / Defensa oral:** evalúa las transcripciones automáticas del `<SimuladorEntrevista />` y cualquier archivo de audio `.webm` o foto de pizarra adjuntados por Elvis. Señala precisión arquitectónica, trade-offs mencionados, vacíos conceptuales o muletillas.
    - **Tiempos y pistas:** contrasta los minutos cronometrados frente a la meta de cada ejercicio y cuántas pistas de Coach Clawd necesitó (`0/2`, `1/2`, `2/2`).
 2. **Califica cada ítem de 0 a 2:**

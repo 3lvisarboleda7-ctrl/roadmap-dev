@@ -5,6 +5,7 @@ import mermaid from "astro-mermaid";
 import starlightLinksValidator from "starlight-links-validator";
 import { AstroPWAIntegration } from "@vite-pwa/astro";
 import tailwindcss from "@tailwindcss/vite";
+import { puenteEntregaLocal } from "./scripts/puente-entrega-local.mjs";
 
 // Usuario de GitHub configurado para GitHub Pages y enlaces de edición.
 const GITHUB_USER = "3lvisarboleda7-ctrl";
@@ -16,9 +17,9 @@ export default defineConfig({
   site: `https://${GITHUB_USER}.github.io`,
   base: `/${REPO}`,
   trailingSlash: "always",
-  // Blindaje en desarrollo local: escuchar solo en loopback (127.0.0.1), nunca exponer el puerto 4321 a otras máquinas en la misma red Wi-Fi.
+  // Blindaje en desarrollo local: escuchar solo en loopback (localhost / 127.0.0.1 / ::1), nunca exponer el puerto 4321 a otras máquinas de la red Wi-Fi.
   server: {
-    host: "127.0.0.1",
+    host: "localhost",
     port: 4321,
   },
   integrations: [
@@ -174,5 +175,5 @@ export default defineConfig({
       },
     }),
   ],
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss(), puenteEntregaLocal()] },
 });
