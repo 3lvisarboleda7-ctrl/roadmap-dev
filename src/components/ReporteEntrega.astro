@@ -1,0 +1,692 @@
+---
+/**
+ * Empaquetador de Entrega para Revisión del Entrevistador (cero autocalificación).
+ * - Reúne automáticamente:
+ *   1) Tiempos reales cronometrados (<Cronometro id="...">) y pistas abiertas en Coach Clawd.
+ *   2) Respuestas orales transcritas en <SimuladorEntrevista /> o dictadas aquí por voz.
+ *   3) Tu código escrito (cargando archivos .js/.ts/.sql desde tu disco o pegándolo) y la salida de `node --test`.
+ * - Genera un paquete Markdown listo en 1 clic para pegarlo en el chat y recibir evaluación externa estricta (0–2).
+ */
+export interface ItemReporteEjercicio {
+  id: string;
+  nombre: string;
+  metaMinutos: number;
+  pistaId?: string;
+}
+
+interface Props {
+  claseId: string;
+  tituloClase: string;
+  pedirCodigo?: boolean;
+  ejercicios: ItemReporteEjercicio[];
+}
+
+const { claseId, tituloClase, pedirCodigo = true, ejercicios } = Astro.props;
+const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios });
+---
+
+<div class="rd-reporte not-content" data-reporte data-payload={payload}>
+  <div class="rd-reporte-head">
+    <div>
+      <span class="rd-reporte-kicker">
+        Entrega para evaluación del entrevistador (sin autocalificación)
+      </span>
+      <strong class="rd-reporte-title">Empaquetador de código, tiempos y respuestas orales</strong>
+      <span class="rd-reporte-bridge" data-reporte-bridge hidden></span>
+    </div>
+    <div class="rd-reporte-btns">
+      <button type="button" class="rd-reporte-copy" data-reporte-send-editor hidden>
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M22 2 11 13"></path>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+        <span data-send-label>Enviar entrega directo al editor</span>
+      </button>
+      <button type="button" class="rd-reporte-copy" data-reporte-copy>
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect>
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>
+        </svg>
+        <span data-copy-label>Copiar paquete para revisión en el chat</span>
+      </button>
+    </div>
+  </div>
+
+  {pedirCodigo && (
+    <div class="rd-reporte-grid">
+      <div class="rd-reporte-col">
+        <div class="rd-reporte-subhead">
+          <span class="rd-reporte-label">
+            Tu código escrito (`ejercicios.js` y `ejercicios.test.js`):
+          </span>
+          <label class="rd-reporte-file-btn">
+            <svg
+              viewBox="0 0 24 24"
+              width="14"
+              height="14"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" />
+              <polyline points="14 2 14 8 20 8" />
+            </svg>
+            Cargar archivos .js / .ts
+            <input
+              type="file"
+              multiple
+              accept=".js,.mjs,.cjs,.ts,.tsx,.sql,.py,.json,.txt,.md"
+              data-reporte-files
+              hidden
+            />
+          </label>
+        </div>
+        <textarea
+          class="rd-reporte-textarea rd-mono"
+          rows="6"
+          spellcheck="false"
+          placeholder="Carga arriba tus archivos de roadmap-practica o pega aquí tu código para que el entrevistador lo audite…"
+          data-reporte-codigo
+        />
+      </div>
+
+      <div class="rd-reporte-col">
+        <div class="rd-reporte-subhead">
+          <span class="rd-reporte-label">Salida de `node --test` (opcional):</span>
+        </div>
+        <textarea
+          class="rd-reporte-textarea rd-mono"
+          rows="6"
+          spellcheck="false"
+          placeholder="Pega aquí la salida de la terminal al correr node --test…"
+          data-reporte-tests
+        />
+      </div>
+    </div>
+  )}
+
+  <div class="rd-reporte-oral-wrap">
+    <div class="rd-reporte-subhead">
+      <span class="rd-reporte-label">
+        Explicación oral / pitch escrito / dudas para el entrevistador:
+      </span>
+      <button type="button" class="rd-reporte-file-btn" data-reporte-dictar>
+        <span class="rd-mic-dot" aria-hidden="true"></span>
+        <span data-dictar-label>Dictar explicación por voz</span>
+      </button>
+    </div>
+    <textarea
+      class="rd-reporte-textarea"
+      rows="3"
+      spellcheck="false"
+      placeholder="Escribe o dicta por voz tu explicación teórica, tu pitch o cualquier decisión que tomaste al resolver…"
+      data-reporte-nota
+    ></textarea>
+  </div>
+
+  <details class="rd-reporte-preview">
+    <summary class="rd-reporte-preview-sum">
+      Vista previa del paquete Markdown que se enviará al entrevistador
+    </summary>
+    <pre class="rd-reporte-pre" data-reporte-pre></pre>
+  </details>
+</div>
+
+<script>
+  import type { ItemReporteEjercicio } from "./ReporteEntrega.astro";
+  import {
+    PREFIX,
+    fechaLocalISO,
+    leerRespuestasSimulador,
+    leerTiempoCrono,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+  import { consultarPuenteLocal, enviarEntregaAlEditor } from "../scripts/puenteLocal";
+
+  interface PayloadReporte {
+    claseId: string;
+    tituloClase: string;
+    pedirCodigo: boolean;
+    ejercicios: ItemReporteEjercicio[];
+  }
+
+  interface SpeechAlt {
+    transcript: string;
+  }
+  interface SpeechRes {
+    isFinal: boolean;
+    0: SpeechAlt;
+  }
+  interface SpeechEv extends Event {
+    resultIndex: number;
+    results: ArrayLike<SpeechRes>;
+  }
+  interface SpeechRec extends EventTarget {
+    lang: string;
+    continuous: boolean;
+    interimResults: boolean;
+    onresult: ((ev: SpeechEv) => void) | null;
+    onend: (() => void) | null;
+    start(): void;
+    stop(): void;
+  }
+
+  function fmtTiempo(seg: number | null, metaMin: number): string {
+    if (!seg || seg <= 0) return `sin cronometrar (meta ${metaMin}m)`;
+    const m = Math.floor(seg / 60);
+    const s = String(seg % 60).padStart(2, "0");
+    return `${m}m ${s}s (meta ${metaMin}m)`;
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-reporte]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    let cfg: PayloadReporte | null = null;
+    try {
+      cfg = JSON.parse(root.dataset.payload ?? "null");
+    } catch {
+      cfg = null;
+    }
+    if (!cfg) return;
+
+    const pre = root.querySelector<HTMLPreElement>("[data-reporte-pre]")!;
+    const bridgeBadge = root.querySelector<HTMLSpanElement>("[data-reporte-bridge]")!;
+    const btnSendEditor = root.querySelector<HTMLButtonElement>("[data-reporte-send-editor]")!;
+    const sendLabel = root.querySelector<HTMLSpanElement>("[data-send-label]")!;
+    const btnCopy = root.querySelector<HTMLButtonElement>("[data-reporte-copy]")!;
+    const copyLabel = root.querySelector<HTMLSpanElement>("[data-copy-label]")!;
+
+    const codigoInput = root.querySelector<HTMLTextAreaElement>("[data-reporte-codigo]");
+    const testsInput = root.querySelector<HTMLTextAreaElement>("[data-reporte-tests]");
+    const filesInput = root.querySelector<HTMLInputElement>("[data-reporte-files]");
+
+    const notaInput = root.querySelector<HTMLTextAreaElement>("[data-reporte-nota]")!;
+    const btnDictar = root.querySelector<HTMLButtonElement>("[data-reporte-dictar]")!;
+    const dictarLabel = root.querySelector<HTMLSpanElement>("[data-dictar-label]")!;
+
+    const keyNota = `${PREFIX}nota-entrega:${cfg.claseId}`;
+    const keyCodigo = `${PREFIX}codigo-entrega:${cfg.claseId}`;
+    const keyTests = `${PREFIX}tests-entrega:${cfg.claseId}`;
+
+    function cargarGuardados() {
+      notaInput.value = localStorage.getItem(keyNota) ?? "";
+      if (codigoInput) codigoInput.value = localStorage.getItem(keyCodigo) ?? "";
+      if (testsInput) testsInput.value = localStorage.getItem(keyTests) ?? "";
+    }
+
+    function construirMarkdown(): string {
+      if (!cfg) return "";
+      const totalChecks = Number(localStorage.getItem(`${PREFIX}total:${cfg.claseId}`) ?? 0);
+      let checksHechos = 0;
+      for (let i = 0; i < totalChecks; i++) {
+        if (localStorage.getItem(`${PREFIX}check:${cfg.claseId}:${i}`) === "1") checksHechos++;
+      }
+
+      let totalSeg = 0;
+      const lineasEj = cfg.ejercicios.map((ej) => {
+        const seg = leerTiempoCrono(ej.id);
+        if (seg) totalSeg += seg;
+        const tiempoTxt = fmtTiempo(seg, ej.metaMinutos);
+        const pId = ej.pistaId ?? ej.id;
+        const pistasUsadas = Number(localStorage.getItem(`${PREFIX}pista:${pId}`) ?? 0) || 0;
+        const pistaTxt =
+          cfg.claseId === "clase-00" ? "" : ` · Pistas Clawd abiertas: ${pistasUsadas}/2`;
+        return `- **${ej.nombre}:** ${tiempoTxt}${pistaTxt}`;
+      });
+
+      const totMin = Math.floor(totalSeg / 60);
+      const totRest = totalSeg % 60;
+      const resumenTiempo =
+        totalSeg > 0 ? `${totMin} min ${totRest} s cronometrados` : "pendiente de cronometrar";
+
+      const secciones: string[] = [
+        `### Solicitud de corrección · ${cfg.tituloClase}`,
+        `> Evalúa mi entrega como entrevistador técnico estricto (puntaje 0–2 por ejercicio según exactitud, casos borde, complejidad, estilo de código, tiempos y claridad oral).`,
+        "",
+        `- **Fecha:** ${fechaLocalISO()}`,
+        `- **Pasos completados:** ${checksHechos}/${totalChecks}`,
+        `- **Tiempo total cronometrado:** ${resumenTiempo}`,
+        "",
+        "#### 1. Tiempos y pistas por bloque / ejercicio",
+        ...lineasEj,
+      ];
+
+      const oralesSim = leerRespuestasSimulador(cfg.claseId);
+      if (oralesSim.length > 0) {
+        secciones.push("", "#### 2. Respuestas orales del simulador (transcritas)");
+        oralesSim.forEach((g) => {
+          const m = Math.floor(g.segundosUsados / 60);
+          const s = String(g.segundosUsados % 60).padStart(2, "0");
+          const marcaAudio = g.tieneAudio ? " · audio .webm grabado" : "";
+          secciones.push(
+            `- **${g.categoria}** (${m}m ${s}s${marcaAudio})`,
+            `  - *Pregunta:* ${g.enunciado}`,
+            `  - *Transcripción:* ${g.transcripcion || "_(Audio grabado; adjunto .webm)_"}`,
+          );
+        });
+      }
+
+      const nota = notaInput.value.trim();
+      if (nota) {
+        secciones.push("", "#### Explicación oral / pitch / notas del intento", nota);
+      }
+
+      const cod = codigoInput?.value.trim() ?? "";
+      if (cod) {
+        secciones.push("", "#### Código escrito para revisión", "```js", cod, "```");
+      }
+
+      const tst = testsInput?.value.trim() ?? "";
+      if (tst) {
+        secciones.push("", "#### Salida de `node --test`", "```text", tst, "```");
+      }
+
+      return secciones.join("\n");
+    }
+
+    function actualizarPreview() {
+      pre.textContent = construirMarkdown();
+    }
+
+    notaInput.addEventListener("input", () => {
+      const val = notaInput.value;
+      if (val.trim()) localStorage.setItem(keyNota, val);
+      else localStorage.removeItem(keyNota);
+      actualizarPreview();
+    });
+
+    codigoInput?.addEventListener("input", () => {
+      const val = codigoInput.value;
+      if (val.trim()) localStorage.setItem(keyCodigo, val);
+      else localStorage.removeItem(keyCodigo);
+      actualizarPreview();
+    });
+
+    testsInput?.addEventListener("input", () => {
+      const val = testsInput.value;
+      if (val.trim()) localStorage.setItem(keyTests, val);
+      else localStorage.removeItem(keyTests);
+      actualizarPreview();
+    });
+
+    filesInput?.addEventListener("change", async () => {
+      const archivos = Array.from(filesInput.files ?? []);
+      if (!archivos.length || !codigoInput) return;
+      const bloques: string[] = [];
+      for (const f of archivos) {
+        const txt = await f.text();
+        bloques.push(`// ===== Archivo: ${f.name} =====\n${txt.trim()}`);
+      }
+      const combinado = bloques.join("\n\n");
+      codigoInput.value = combinado;
+      localStorage.setItem(keyCodigo, combinado);
+      filesInput.value = "";
+      sonarEfecto("check");
+      actualizarPreview();
+    });
+
+    // Dictado por voz rápido para explicaciones teóricas o pitch
+    let dictando = false;
+    let recInstancia: SpeechRec | null = null;
+    let baseTexto = "";
+    let finalAcum = "";
+
+    btnDictar.addEventListener("click", () => {
+      if (dictando) {
+        dictando = false;
+        try {
+          if (recInstancia) {
+            recInstancia.onend = null;
+            recInstancia.stop();
+          }
+        } catch {
+          // Ignorar
+        }
+        btnDictar.classList.remove("grabando");
+        dictarLabel.textContent = "Dictar explicación por voz";
+        return;
+      }
+
+      const W = window as unknown as {
+        SpeechRecognition?: new () => SpeechRec;
+        webkitSpeechRecognition?: new () => SpeechRec;
+      };
+      const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
+      if (!Ctor) {
+        dictarLabel.textContent = "Dictado no soportado en este navegador";
+        return;
+      }
+
+      baseTexto = notaInput.value.trim();
+      finalAcum = "";
+      dictando = true;
+      btnDictar.classList.add("grabando");
+      dictarLabel.textContent = "Detener dictado";
+
+      const rec = new Ctor();
+      rec.lang = "es-PE";
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (ev: SpeechEv) => {
+        let inter = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) finalAcum = `${finalAcum} ${r[0]?.transcript ?? ""}`.trim();
+          else inter += r[0]?.transcript ?? "";
+        }
+        notaInput.value = [baseTexto, finalAcum, inter.trim()].filter(Boolean).join(" ");
+        if (notaInput.value.trim()) localStorage.setItem(keyNota, notaInput.value);
+        actualizarPreview();
+      };
+      rec.onend = () => {
+        if (dictando) {
+          try {
+            rec.start();
+          } catch {
+            // Ignorar
+          }
+        }
+      };
+      recInstancia = rec;
+      try {
+        rec.start();
+      } catch {
+        dictando = false;
+        btnDictar.classList.remove("grabando");
+        dictarLabel.textContent = "Dictar explicación por voz";
+      }
+    });
+
+    btnSendEditor.addEventListener("click", async () => {
+      if (!cfg) return;
+      const md = construirMarkdown();
+      const res = await enviarEntregaAlEditor({
+        claseId: cfg.claseId,
+        markdown: md,
+        datos: {
+          tituloClase: cfg.tituloClase,
+          fecha: fechaLocalISO(),
+          orales: leerRespuestasSimulador(cfg.claseId),
+        },
+      });
+      if (res.ok) {
+        sonarEfecto("check");
+        sendLabel.textContent = `¡Enviado a ${res.carpeta}! Pídeme la revisión en el chat`;
+        btnSendEditor.classList.add("copiado");
+        window.setTimeout(() => {
+          sendLabel.textContent = "Enviar entrega directo al editor";
+          btnSendEditor.classList.remove("copiado");
+        }, 3200);
+      } else {
+        sonarEfecto("repasar");
+        sendLabel.textContent = "No se detectó servidor local; usa Copiar";
+      }
+    });
+
+    btnCopy.addEventListener("click", async () => {
+      const md = construirMarkdown();
+      try {
+        await navigator.clipboard.writeText(md);
+        sonarEfecto("check");
+        copyLabel.textContent = "¡Copiado al portapapeles!";
+        btnCopy.classList.add("copiado");
+        window.setTimeout(() => {
+          copyLabel.textContent = btnSendEditor.hidden
+            ? "Copiar paquete para revisión en el chat"
+            : "Copiar texto (modo celular)";
+          btnCopy.classList.remove("copiado");
+        }, 2600);
+      } catch {
+        copyLabel.textContent = "Despliega abajo la vista previa para copiar";
+      }
+    });
+
+    void consultarPuenteLocal(cfg.claseId).then((est) => {
+      if (!est.conectado) return;
+      btnSendEditor.hidden = false;
+      btnCopy.classList.add("secundario");
+      copyLabel.textContent = "Copiar texto (modo celular)";
+      bridgeBadge.hidden = false;
+      if (est.archivosCodigo && est.archivosCodigo.length > 0) {
+        bridgeBadge.textContent = `Conectado al editor · Código detectado en roadmap-practica: ${est.archivosCodigo.join(", ")}`;
+      } else {
+        bridgeBadge.textContent = `Conectado al editor · Se guardará directo en ${est.destinoBase}/${cfg!.claseId}/ sin copiar ni pegar`;
+      }
+    });
+
+    window.addEventListener("roadmap:gamificacion", (ev) => {
+      const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "reset" || motivo === "import") {
+        cargarGuardados();
+      }
+      actualizarPreview();
+    });
+    document.addEventListener("change", actualizarPreview);
+
+    cargarGuardados();
+    actualizarPreview();
+  });
+</script>
+
+<style>
+  .rd-reporte {
+    margin: 1.1rem 0;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    padding: 0.95rem 1.05rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+
+  .rd-reporte-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+
+  .rd-reporte-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-reporte-title {
+    display: block;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-reporte-bridge {
+    display: inline-block;
+    margin-top: 0.25rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--rd-emerald-bg);
+    border: 1px solid var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+
+  .rd-reporte-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rd-reporte-copy.secundario {
+    background: var(--rd-surface-elevated);
+    border-color: var(--rd-border);
+    color: var(--sl-color-gray-1);
+  }
+  .rd-reporte-copy.secundario:hover {
+    background: var(--rd-surface-hover);
+    border-color: var(--rd-border-strong);
+    color: var(--sl-color-white);
+  }
+
+  .rd-reporte-copy {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.95rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--sl-color-text-accent);
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+  .rd-reporte-copy:hover {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: #ffffff;
+  }
+  .rd-reporte-copy.copiado {
+    background: var(--rd-emerald);
+    border-color: var(--rd-emerald);
+    color: #052e16;
+  }
+
+  .rd-reporte-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+    gap: 0.75rem;
+  }
+
+  .rd-reporte-col,
+  .rd-reporte-oral-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rd-reporte-subhead {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .rd-reporte-label {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-reporte-file-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.4rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-accent-high);
+  }
+  .rd-reporte-file-btn:hover {
+    border-color: var(--rd-border-strong);
+  }
+  .rd-reporte-file-btn.grabando {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.14);
+    color: var(--sl-color-white);
+  }
+
+  .rd-mic-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: #ef4444;
+  }
+
+  .rd-reporte-textarea {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-white);
+    resize: vertical;
+  }
+  .rd-mono {
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+  }
+
+  .rd-reporte-preview {
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-sm);
+    background: var(--rd-surface-elevated);
+    overflow: hidden;
+  }
+  .rd-reporte-preview-sum {
+    cursor: pointer;
+    min-height: 2.6rem;
+    padding: 0.5rem 0.8rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+    display: flex;
+    align-items: center;
+  }
+
+  .rd-reporte-pre {
+    margin: 0;
+    padding: 0.75rem 0.85rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    background: var(--rd-surface);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-1);
+    white-space: pre-wrap;
+    overflow-x: auto;
+  }
+</style>

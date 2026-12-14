@@ -42,6 +42,20 @@ export interface RachaInfo {
   semana: DiaSemana[];
 }
 
+export interface ItemRepasoSabado {
+  id: string;
+  titulo: string;
+  clase: string;
+  href: string;
+  etapa: 1 | 2 | 3;
+  proximoSabado: string;
+  dominado: boolean;
+  ultimoResultado?: "pendiente" | "ok" | "fallo";
+  actualizadoEn: string;
+}
+
+const KEY_REPASOS_SABADO = `${PREFIX}repasos-sabado`;
+
 const NIVELES: Array<{ min: number; titulo: string }> = [
   { min: 0, titulo: "Iniciando en Papel" },
   { min: 75, titulo: "Explorador de Scope" },
@@ -154,6 +168,13 @@ export function reiniciarProgresoLocal(): void {
     }
   }
   borrar.forEach((k) => localStorage.removeItem(k));
+  try {
+    if (typeof indexedDB !== "undefined") {
+      indexedDB.deleteDatabase("roadmap-dev-voz");
+    }
+  } catch {
+    // Ignorar si IndexedDB no está disponible
+  }
   emitirCambio("reset");
 }
 
@@ -166,6 +187,8 @@ function recolectarActividadReal(hoyIso: string): {
 } {
   let checks = 0;
   let aprobadas = 0;
+  let predicciones = 0;
+  let bitacorasAws = 0;
   let pasosHoy = 0;
   const conteoPorFecha: Record<string, number> = {};
 
@@ -188,6 +211,16 @@ function recolectarActividadReal(hoyIso: string): {
       const rel = k.slice(PREFIX.length);
       const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
       sumarFecha(fecha);
+    } else if (k.startsWith(`${PREFIX}pred:`) && localStorage.getItem(k) === "1") {
+      predicciones++;
+      const rel = k.slice(PREFIX.length);
+      const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
+      sumarFecha(fecha);
+    } else if (k.startsWith(`${PREFIX}aws5:`) && localStorage.getItem(k) === "1") {
+      bitacorasAws++;
+      const rel = k.slice(PREFIX.length);
+      const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
+      sumarFecha(fecha);
     }
   }
 
@@ -199,7 +232,7 @@ function recolectarActividadReal(hoyIso: string): {
   }
 
   return {
-    xpTotal: checks * 15 + aprobadas * 100 + xpBonus,
+    xpTotal: checks * 15 + aprobadas * 100 + predicciones * 5 + bitacorasAws * 10 + xpBonus,
     fechasActivas: Object.keys(conteoPorFecha).sort(),
     pasosHoy,
     conteoPorFecha,
@@ -485,4 +518,238 @@ export function lanzarConfetiPixelado(origen?: HTMLElement | null): void {
   }
 
   window.setTimeout(() => contenedor.remove(), 1000);
+}
+
+/**
+ * Calcula la fecha YYYY-MM-DD del sábado correspondiente según la regla de CLAUDE.md:
+ * - semanasSabado = 1: primer sábado estrictamente posterior a `desdeIso` (si hoy es sábado, +7 días).
+ * - semanasSabado = 3: tres sábados después (+21 días si `desdeIso` es sábado).
+ */
+export function calcularSabadoEtapa(desdeIso = fechaLocalISO(), semanasSabado: 1 | 3 = 1): string {
+  const base = new Date(`${desdeIso}T00:00:00`);
+  const dia = base.getDay();
+  const deltaPrimerSabado = dia === 6 ? 7 : 6 - dia;
+  const resultado = new Date(base);
+  resultado.setDate(base.getDate() + deltaPrimerSabado + (semanasSabado - 1) * 7);
+  return fechaLocalISO(resultado);
+}
+
+/**
+ * Garantiza que cualquier ruta restaurada desde localStorage o un respaldo JSON
+ * sea exclusivamente una ruta interna relativa del sitio (bloquea javascript:, data: o redirecciones externas).
+ */
+export function sanitizarRutaInterna(href: unknown): string {
+  if (typeof href !== "string") return "/roadmap-dev/";
+  const limpio = href.trim();
+  if (limpio.startsWith("/") && !limpio.startsWith("//") && !/[\u0000-\u001F]/.test(limpio)) {
+    return limpio;
+  }
+  return "/roadmap-dev/";
+}
+
+export function obtenerRepasosSabado(): ItemRepasoSabado[] {
+  if (typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(KEY_REPASOS_SABADO);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter(
+        (it): it is ItemRepasoSabado =>
+          it &&
+          typeof it === "object" &&
+          typeof it.id === "string" &&
+          typeof it.titulo === "string" &&
+          (it.etapa === 1 || it.etapa === 2 || it.etapa === 3) &&
+          typeof it.proximoSabado === "string",
+      )
+      .map((it) => ({
+        ...it,
+        href: sanitizarRutaInterna(it.href),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function guardarListaRepasos(lista: ItemRepasoSabado[]): void {
+  if (lista.length === 0) {
+    localStorage.removeItem(KEY_REPASOS_SABADO);
+  } else {
+    localStorage.setItem(KEY_REPASOS_SABADO, JSON.stringify(lista));
+  }
+  emitirCambio("repaso");
+}
+
+/** Agenda un ejercicio (puntaje 0 o 1) para iniciar el ciclo 1.º → 2.º → +3 sábados. */
+export function agendarRepasoSabado(datos: {
+  id: string;
+  titulo: string;
+  clase: string;
+  href: string;
+}): ItemRepasoSabado {
+  const hoy = fechaLocalISO();
+  const proximo = calcularSabadoEtapa(hoy, 1);
+  const lista = obtenerRepasosSabado();
+  const existente = lista.find((x) => x.id === datos.id);
+
+  if (existente) {
+    existente.titulo = datos.titulo;
+    existente.clase = datos.clase;
+    existente.href = sanitizarRutaInterna(datos.href);
+    existente.etapa = 1;
+    existente.proximoSabado = proximo;
+    existente.dominado = false;
+    existente.ultimoResultado = "pendiente";
+    existente.actualizadoEn = hoy;
+    guardarListaRepasos(lista);
+    return existente;
+  }
+
+  const nuevo: ItemRepasoSabado = {
+    id: datos.id,
+    titulo: datos.titulo,
+    clase: datos.clase,
+    href: sanitizarRutaInterna(datos.href),
+    etapa: 1,
+    proximoSabado: proximo,
+    dominado: false,
+    ultimoResultado: "pendiente",
+    actualizadoEn: hoy,
+  };
+  lista.push(nuevo);
+  guardarListaRepasos(lista);
+  return nuevo;
+}
+
+/**
+ * Registra el resultado de un repaso sabatino:
+ * - Si salió a tiempo (`exito = true`): avanza 1 → 2 (+1 sábado), 2 → 3 (+3 sábados), 3 → Dominado.
+ * - Si falló (`exito = false`): vuelve a empezar por la etapa 1 el próximo sábado.
+ */
+export function registrarResultadoRepasoSabado(
+  id: string,
+  exito: boolean,
+): ItemRepasoSabado | null {
+  const hoy = fechaLocalISO();
+  const lista = obtenerRepasosSabado();
+  const item = lista.find((x) => x.id === id);
+  if (!item) return null;
+
+  const anclaFecha = item.proximoSabado > hoy ? item.proximoSabado : hoy;
+
+  if (!exito) {
+    item.etapa = 1;
+    item.dominado = false;
+    item.proximoSabado = calcularSabadoEtapa(hoy, 1);
+    item.ultimoResultado = "fallo";
+    item.actualizadoEn = hoy;
+  } else if (item.etapa === 1) {
+    item.etapa = 2;
+    item.proximoSabado = calcularSabadoEtapa(anclaFecha, 1);
+    item.ultimoResultado = "ok";
+    item.actualizadoEn = hoy;
+  } else if (item.etapa === 2) {
+    item.etapa = 3;
+    item.proximoSabado = calcularSabadoEtapa(anclaFecha, 3);
+    item.ultimoResultado = "ok";
+    item.actualizadoEn = hoy;
+  } else {
+    item.dominado = true;
+    item.ultimoResultado = "ok";
+    item.actualizadoEn = hoy;
+  }
+
+  guardarListaRepasos(lista);
+  return item;
+}
+
+export function eliminarRepasoSabado(id: string): void {
+  const filtrada = obtenerRepasosSabado().filter((x) => x.id !== id);
+  guardarListaRepasos(filtrada);
+}
+
+/** Persistencia limpia de tiempos de cronómetro por ejercicio (segundos usados). */
+export function guardarTiempoCrono(id: string, segundosUsados: number): void {
+  if (!id) return;
+  const key = `${PREFIX}crono:${id}`;
+  if (segundosUsados <= 0) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, String(Math.round(segundosUsados)));
+  }
+  emitirCambio("crono");
+}
+
+export function leerTiempoCrono(id: string): number | null {
+  if (!id || typeof localStorage === "undefined") return null;
+  const val = localStorage.getItem(`${PREFIX}crono:${id}`);
+  if (!val) return null;
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Persistencia de puntaje estimado (0, 1 o 2) para autoevaluación en papel. */
+export function guardarPuntajeEjercicio(id: string, puntaje: 0 | 1 | 2 | null): void {
+  if (!id) return;
+  const key = `${PREFIX}puntaje:${id}`;
+  if (puntaje === null) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, String(puntaje));
+  }
+  emitirCambio("puntaje");
+}
+
+export function leerPuntajeEjercicio(id: string): 0 | 1 | 2 | null {
+  if (!id || typeof localStorage === "undefined") return null;
+  const val = localStorage.getItem(`${PREFIX}puntaje:${id}`);
+  if (val === "0") return 0;
+  if (val === "1") return 1;
+  if (val === "2") return 2;
+  return null;
+}
+
+export interface RespuestaSimuladorGuardada {
+  indice: number;
+  categoria: string;
+  enunciado: string;
+  transcripcion: string;
+  segundosUsados: number;
+  tieneAudio: boolean;
+  actualizadoEn: string;
+}
+
+export function guardarRespuestaSimulador(
+  proyectoId: string,
+  datos: RespuestaSimuladorGuardada,
+): void {
+  if (!proyectoId) return;
+  const key = `${PREFIX}sim-resp:${proyectoId}:${datos.indice}`;
+  if (!datos.transcripcion.trim() && !datos.tieneAudio && datos.segundosUsados <= 0) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, JSON.stringify(datos));
+  }
+  emitirCambio("simulador");
+}
+
+export function leerRespuestasSimulador(proyectoId: string): RespuestaSimuladorGuardada[] {
+  if (!proyectoId || typeof localStorage === "undefined") return [];
+  const pref = `${PREFIX}sim-resp:${proyectoId}:`;
+  const res: RespuestaSimuladorGuardada[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(pref)) continue;
+    try {
+      const parsed = JSON.parse(localStorage.getItem(k) ?? "null");
+      if (parsed && typeof parsed.indice === "number") {
+        res.push(parsed as RespuestaSimuladorGuardada);
+      }
+    } catch {
+      // Ignorar registro corrupto
+    }
+  }
+  return res.sort((a, b) => a.indice - b.indice);
 }

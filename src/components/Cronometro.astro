@@ -2,14 +2,19 @@
 /**
  * Cronómetro HUD sin distracciones para sesiones en papel o código.
  * - Calcula el tiempo real con Date.now() para no atrasarse si la pantalla del celular se apaga.
- * - Incluye barra visual de tiempo restante (GPU scaleX) y botones táctiles >= 44px con íconos SVG.
- * Uso: <Cronometro minutos={15} titulo="Two Sum" />
+ * - Si recibe `id`, persiste los segundos empleados en localStorage (`roadmap-dev:crono:<id>`)
+ *   para alimentar automáticamente el Reporte de Entrega al final de la clase.
+ * - Si `pedirPuntaje={true}` (ej. Clase 00), permite anotar el puntaje estimado 0 / 1 / 2 y
+ *   agendar con un toque en la cola de repasos de sábado si sacó 0 o 1.
  */
 interface Props {
   minutos: number;
   titulo?: string;
+  id?: string;
+  pedirPuntaje?: boolean;
+  clase?: string;
 }
-const { minutos, titulo = "Cronómetro" } = Astro.props;
+const { minutos, titulo = "Cronómetro", id = "", pedirPuntaje = false, clase = "" } = Astro.props;
 const segundosTotales = Math.max(1, Math.round(minutos * 60));
 const mmInicial = String(Math.floor(segundosTotales / 60)).padStart(2, "0");
 const ssInicial = String(segundosTotales % 60).padStart(2, "0");
@@ -18,6 +23,9 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
 <div
   class="rd-cronometro not-content"
   data-cronometro
+  data-crono-id={id}
+  data-crono-titulo={titulo}
+  data-crono-clase={clase}
   data-segundos={segundosTotales}
   role="region"
   aria-label={`${titulo} (${minutos} minutos)`}
@@ -50,6 +58,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
           <span class="rd-crono-tiempo" data-tiempo>
             {mmInicial}:{ssInicial}
           </span>
+          <span class="rd-crono-guardado" data-guardado hidden></span>
           <span class="rd-crono-alerta" data-alerta hidden>
             ¡Tiempo cumplido!
           </span>
@@ -109,12 +118,59 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     </div>
   </div>
 
+  {pedirPuntaje && id && (
+    <div class="rd-crono-puntaje">
+      <span class="rd-puntaje-label">Puntaje estimado en hoja:</span>
+      <div class="rd-puntaje-grupo" role="group" aria-label={`Puntaje estimado para ${titulo}`}>
+        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="0">
+          0 · No salió
+        </button>
+        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="1">
+          1 · Parcial / +tiempo
+        </button>
+        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="2">
+          2 · Correcto en tiempo
+        </button>
+      </div>
+      <button type="button" class="rd-puntaje-sabado" data-agendar-sabado hidden>
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+          <line x1="16" x2="16" y1="2" y2="6" />
+          <line x1="8" x2="8" y1="2" y2="6" />
+          <line x1="3" x2="21" y1="10" y2="10" />
+        </svg>
+        <span data-agendar-label>Agendar repaso de sábado</span>
+      </button>
+    </div>
+  )}
+
   <div class="rd-crono-track" aria-hidden="true">
     <div class="rd-crono-fill" data-barra style="transform: scaleX(1)"></div>
   </div>
 </div>
 
 <script>
+  import {
+    agendarRepasoSabado,
+    eliminarRepasoSabado,
+    guardarPuntajeEjercicio,
+    guardarTiempoCrono,
+    leerPuntajeEjercicio,
+    leerTiempoCrono,
+    obtenerRepasosSabado,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
   function sonarAviso() {
     try {
       const Ctx =
@@ -145,12 +201,23 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     return exceso ? `+${m}:${s}` : `${m}:${s}`;
   }
 
+  function formatearUsado(seg: number): string {
+    const m = Math.floor(seg / 60);
+    const s = String(seg % 60).padStart(2, "0");
+    return `${m}m ${s}s anotados`;
+  }
+
   document.querySelectorAll<HTMLDivElement>("[data-cronometro]").forEach((caja) => {
     if (caja.dataset.listo === "1") return;
     caja.dataset.listo = "1";
 
+    const cronoId = caja.dataset.cronoId ?? "";
+    const cronoTitulo = caja.dataset.cronoTitulo ?? "Ejercicio";
+    const cronoClase = caja.dataset.cronoClase || document.title.split("|")[0].trim();
     const objetivo = Number(caja.dataset.segundos ?? 60);
+
     const salida = caja.querySelector<HTMLSpanElement>("[data-tiempo]")!;
+    const guardadoBadge = caja.querySelector<HTMLSpanElement>("[data-guardado]")!;
     const alerta = caja.querySelector<HTMLSpanElement>("[data-alerta]")!;
     const barra = caja.querySelector<HTMLDivElement>("[data-barra]")!;
     const btnIniciar = caja.querySelector<HTMLButtonElement>("[data-iniciar]")!;
@@ -159,15 +226,80 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     const iconPause = caja.querySelector<SVGElement>("[data-icon-pause]")!;
     const btnReiniciar = caja.querySelector<HTMLButtonElement>("[data-reiniciar]")!;
 
+    const puntajeBtns = Array.from(caja.querySelectorAll<HTMLButtonElement>("[data-puntaje-btn]"));
+    const btnSabado = caja.querySelector<HTMLButtonElement>("[data-agendar-sabado]");
+    const labelSabado = caja.querySelector<HTMLSpanElement>("[data-agendar-label]");
+
     let corriendo = false;
     let acumuladoMs = 0;
     let inicioMs = 0;
     let avisado = false;
     let timerId: number | undefined;
+    let ultimoGuardadoSeg = 0;
 
-    function actualizar() {
+    function sincronizarChipGuardado(segUsados: number) {
+      if (!cronoId || segUsados <= 0) {
+        guardadoBadge.hidden = true;
+        return;
+      }
+      guardadoBadge.hidden = false;
+      guardadoBadge.textContent = formatearUsado(segUsados);
+    }
+
+    function restaurarEstadoPersistido() {
+      if (!cronoId) return;
+      const segPrevios = leerTiempoCrono(cronoId);
+      if (segPrevios && segPrevios > 0) {
+        acumuladoMs = segPrevios * 1000;
+        ultimoGuardadoSeg = segPrevios;
+        const restante = objetivo - segPrevios;
+        salida.textContent = formatear(restante);
+        const ratio = Math.max(0, Math.min(1, restante / objetivo));
+        barra.style.transform = `scaleX(${ratio})`;
+        caja.classList.toggle("por-vencer", restante > 0 && ratio <= 0.2);
+        caja.classList.toggle("vencido", restante <= 0);
+        alerta.hidden = restante > 0;
+        avisado = restante <= 0;
+        labelIniciar.textContent = "Reanudar";
+        sincronizarChipGuardado(segPrevios);
+      } else if (!corriendo) {
+        acumuladoMs = 0;
+        ultimoGuardadoSeg = 0;
+        salida.textContent = formatear(objetivo);
+        barra.style.transform = "scaleX(1)";
+        caja.classList.remove("vencido", "por-vencer", "activo");
+        alerta.hidden = true;
+        labelIniciar.textContent = "Iniciar";
+        sincronizarChipGuardado(0);
+      }
+
+      if (puntajeBtns.length > 0) {
+        const p = leerPuntajeEjercicio(cronoId);
+        puntajeBtns.forEach((b) => {
+          b.classList.toggle("activo", p !== null && Number(b.dataset.puntajeBtn) === p);
+        });
+        actualizarBotonSabado(p);
+      }
+    }
+
+    function actualizarBotonSabado(puntaje: 0 | 1 | 2 | null) {
+      if (!btnSabado || !labelSabado || !cronoId) return;
+      if (puntaje === 0 || puntaje === 1) {
+        btnSabado.hidden = false;
+        const agendado = obtenerRepasosSabado().some((r) => r.id === cronoId && !r.dominado);
+        btnSabado.classList.toggle("agendado", agendado);
+        labelSabado.textContent = agendado
+          ? "Agendado para el sábado (quitar)"
+          : "Enviar a repasos de sábado";
+      } else {
+        btnSabado.hidden = true;
+      }
+    }
+
+    function actualizar(persistirAhora = false) {
       const transcurridoMs = acumuladoMs + (corriendo ? Date.now() - inicioMs : 0);
-      const restante = objetivo - Math.floor(transcurridoMs / 1000);
+      const segUsados = Math.floor(transcurridoMs / 1000);
+      const restante = objetivo - segUsados;
       salida.textContent = formatear(restante);
 
       const ratio = Math.max(
@@ -176,6 +308,12 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
       );
       barra.style.transform = `scaleX(${ratio})`;
       caja.classList.toggle("por-vencer", restante > 0 && ratio <= 0.2);
+
+      if (cronoId && segUsados > 0 && (persistirAhora || segUsados - ultimoGuardadoSeg >= 5)) {
+        ultimoGuardadoSeg = segUsados;
+        guardarTiempoCrono(cronoId, segUsados);
+        sincronizarChipGuardado(segUsados);
+      }
 
       if (restante <= 0) {
         caja.classList.add("vencido");
@@ -195,7 +333,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
         labelIniciar.textContent = "Pausar";
         iconPlay.setAttribute("hidden", "");
         iconPause.removeAttribute("hidden");
-        timerId = window.setInterval(actualizar, 250);
+        timerId = window.setInterval(() => actualizar(false), 250);
       } else {
         acumuladoMs += Date.now() - inicioMs;
         corriendo = false;
@@ -204,7 +342,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
         iconPause.setAttribute("hidden", "");
         iconPlay.removeAttribute("hidden");
         window.clearInterval(timerId);
-        actualizar();
+        actualizar(true);
       }
     });
 
@@ -213,6 +351,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
       corriendo = false;
       acumuladoMs = 0;
       inicioMs = 0;
+      ultimoGuardadoSeg = 0;
       avisado = false;
       caja.classList.remove("vencido", "por-vencer", "activo");
       alerta.hidden = true;
@@ -221,7 +360,58 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
       iconPlay.removeAttribute("hidden");
       salida.textContent = formatear(objetivo);
       barra.style.transform = "scaleX(1)";
+      if (cronoId) {
+        guardarTiempoCrono(cronoId, 0);
+        sincronizarChipGuardado(0);
+      }
     });
+
+    puntajeBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!cronoId) return;
+        const val = Number(btn.dataset.puntajeBtn) as 0 | 1 | 2;
+        const actual = leerPuntajeEjercicio(cronoId);
+        const nuevo = actual === val ? null : val;
+        guardarPuntajeEjercicio(cronoId, nuevo);
+        sonarEfecto("pop");
+        puntajeBtns.forEach((b) => {
+          b.classList.toggle("activo", nuevo !== null && Number(b.dataset.puntajeBtn) === nuevo);
+        });
+        actualizarBotonSabado(nuevo);
+      });
+    });
+
+    btnSabado?.addEventListener("click", () => {
+      if (!cronoId) return;
+      const yaEsta = obtenerRepasosSabado().some((r) => r.id === cronoId && !r.dominado);
+      if (yaEsta) {
+        eliminarRepasoSabado(cronoId);
+      } else {
+        agendarRepasoSabado({
+          id: cronoId,
+          titulo: cronoTitulo,
+          clase: cronoClase,
+          href: window.location.pathname,
+        });
+      }
+      sonarEfecto("pop");
+      actualizarBotonSabado(leerPuntajeEjercicio(cronoId));
+    });
+
+    window.addEventListener("roadmap:gamificacion", (ev) => {
+      const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "reset" || motivo === "import" || motivo === "repaso") {
+        if (motivo === "reset" && corriendo) {
+          window.clearInterval(timerId);
+          corriendo = false;
+          iconPause.setAttribute("hidden", "");
+          iconPlay.removeAttribute("hidden");
+        }
+        restaurarEstadoPersistido();
+      }
+    });
+
+    restaurarEstadoPersistido();
   });
 </script>
 
@@ -286,8 +476,9 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
   }
   .rd-crono-lectura {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
   }
   .rd-crono-tiempo {
     font-family: var(--sl-font-mono);
@@ -296,6 +487,15 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     color: var(--sl-color-white);
+  }
+  .rd-crono-guardado {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--rd-emerald-text);
+    background: var(--rd-emerald-bg);
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
   }
   .rd-crono-alerta {
     font-size: var(--sl-text-xs);
@@ -316,7 +516,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 2.75rem; /* 44px táctil exacto */
+    min-height: 2.75rem;
     padding: 0.45rem 0.9rem;
     font-size: var(--sl-text-sm);
     font-weight: 500;
@@ -343,6 +543,77 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     border-color: var(--sl-color-accent);
     color: #ffffff;
   }
+
+  /* Barra de puntaje estimado (Clase 00 / autoevaluación en papel) */
+  .rd-crono-puntaje {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    background: var(--rd-surface-elevated);
+  }
+  .rd-puntaje-label {
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-puntaje-grupo {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .rd-puntaje-pill {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-2);
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+  .rd-puntaje-pill:hover {
+    border-color: var(--rd-border-strong);
+    color: var(--sl-color-white);
+  }
+  .rd-puntaje-pill.activo[data-puntaje-btn="2"] {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-puntaje-pill.activo[data-puntaje-btn="1"],
+  .rd-puntaje-pill.activo[data-puntaje-btn="0"] {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+  .rd-puntaje-sabado {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+  .rd-puntaje-sabado.agendado {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+
   .rd-crono-track {
     width: 100%;
     height: 0.25rem;

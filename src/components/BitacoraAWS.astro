@@ -1,0 +1,447 @@
+---
+/**
+ * Bitácora interactiva "Resumen de 5 líneas sin mirar" para los 7 cursos AWS asignados.
+ * - Conecta cada curso con su semana sugerida en la pista paralela.
+ * - Incluye temporizador de 5 minutos para recordar sin apuntes y otorga +10 XP reversibles
+ *   (`roadmap-dev:aws5:<id>`) al completar al menos 5 líneas propias.
+ */
+export interface CursoAWS {
+  id: string;
+  orden: number;
+  titulo: string;
+  semanaSugerida: string;
+  foco: string;
+}
+
+interface Props {
+  cursos: CursoAWS[];
+}
+
+const { cursos } = Astro.props;
+---
+
+<div class="rd-aws-bitacora not-content" data-aws-bitacora>
+  <div class="rd-aws-head">
+    <div>
+      <span class="rd-aws-kicker">Regla activa · Resumir en 5 líneas sin mirar apuntes</span>
+      <strong class="rd-aws-title">Bitácora de retención de los 7 cursos asignados</strong>
+    </div>
+    <span class="rd-aws-global-pill" data-aws-global>
+      0 / {cursos.length} resumidos
+    </span>
+  </div>
+
+  <div class="rd-aws-bar-track" aria-hidden="true">
+    <div class="rd-aws-bar-fill" data-aws-bar style="transform: scaleX(0)"></div>
+  </div>
+
+  <div class="rd-aws-list">
+    {cursos.map((c) => (
+      <details class="rd-aws-card" data-aws-item data-curso-id={c.id}>
+        <summary class="rd-aws-summary">
+          <div class="rd-aws-sum-izq">
+            <span class="rd-aws-num">{c.orden}</span>
+            <div>
+              <strong class="rd-aws-ctitle">{c.titulo}</strong>
+              <span class="rd-aws-cmeta">
+                {c.semanaSugerida} · {c.foco}
+              </span>
+            </div>
+          </div>
+          <span class="rd-aws-status" data-aws-status>
+            Pendiente
+          </span>
+        </summary>
+
+        <div class="rd-aws-body">
+          <div class="rd-aws-toolbar">
+            <span class="rd-aws-lines-count" data-aws-lines>
+              0 / 5 líneas escritas
+            </span>
+            <button type="button" class="rd-aws-btn" data-aws-timer>
+              Reloj 5 min sin apuntes
+            </button>
+          </div>
+
+          <label class="rd-aws-label">
+            <span class="sr-only">Resumen de 5 líneas sin mirar para {c.titulo}</span>
+            <textarea
+              class="rd-aws-textarea"
+              rows="5"
+              spellcheck="false"
+              placeholder="Cierra el video y tus apuntes. Escribe 5 líneas con tus propias palabras: qué problema resuelve, piezas clave y cuándo usarlo…"
+              data-aws-input
+            />
+          </label>
+
+          <div class="rd-aws-actions">
+            <button type="button" class="rd-aws-btn rd-aws-btn-ok" data-aws-save>
+              Guardar resumen (+10 XP con ≥5 líneas)
+            </button>
+            <button type="button" class="rd-aws-btn" data-aws-clear>
+              Borrar borrador
+            </button>
+          </div>
+        </div>
+      </details>
+    ))}
+  </div>
+</div>
+
+<script>
+  import {
+    PREFIX,
+    mostrarFlotanteXP,
+    registrarItemReversible,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
+  function contarLineasConContenido(txt: string): number {
+    return txt
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length >= 6).length;
+  }
+
+  document.querySelectorAll<HTMLDivElement>("[data-aws-bitacora]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    const cards = Array.from(root.querySelectorAll<HTMLDetailsElement>("[data-aws-item]"));
+    const globalPill = root.querySelector<HTMLSpanElement>("[data-aws-global]")!;
+    const globalBar = root.querySelector<HTMLDivElement>("[data-aws-bar]")!;
+
+    function actualizarGlobal() {
+      let listos = 0;
+      cards.forEach((card) => {
+        const id = card.dataset.cursoId!;
+        if (localStorage.getItem(`${PREFIX}aws5:${id}`) === "1") listos++;
+      });
+      globalPill.textContent = `${listos} / ${cards.length} resumidos`;
+      const ratio = cards.length > 0 ? listos / cards.length : 0;
+      globalBar.style.transform = `scaleX(${ratio})`;
+    }
+
+    cards.forEach((card) => {
+      const id = card.dataset.cursoId!;
+      const keyTxt = `${PREFIX}aws-txt:${id}`;
+      const keyDone = `aws5:${id}`;
+
+      const statusEl = card.querySelector<HTMLSpanElement>("[data-aws-status]")!;
+      const linesEl = card.querySelector<HTMLSpanElement>("[data-aws-lines]")!;
+      const input = card.querySelector<HTMLTextAreaElement>("[data-aws-input]")!;
+      const btnSave = card.querySelector<HTMLButtonElement>("[data-aws-save]")!;
+      const btnClear = card.querySelector<HTMLButtonElement>("[data-aws-clear]")!;
+      const btnTimer = card.querySelector<HTMLButtonElement>("[data-aws-timer]")!;
+
+      let timerInterval: number | undefined;
+      let timerFin = 0;
+
+      function pintarEstadoCard() {
+        const guardado = localStorage.getItem(keyTxt) ?? "";
+        if (document.activeElement !== input) {
+          input.value = guardado;
+        }
+        const n = contarLineasConContenido(input.value);
+        const completado = localStorage.getItem(`${PREFIX}${keyDone}`) === "1";
+
+        linesEl.textContent = `${Math.min(5, n)} / 5 líneas con contenido`;
+        if (completado) {
+          statusEl.textContent = "5/5 líneas (+10 XP)";
+          statusEl.dataset.tono = "ok";
+        } else if (n > 0) {
+          statusEl.textContent = `Borrador (${n}/5)`;
+          statusEl.dataset.tono = "draft";
+        } else {
+          statusEl.textContent = "Pendiente";
+          delete statusEl.dataset.tono;
+        }
+      }
+
+      input.addEventListener("input", () => {
+        const n = contarLineasConContenido(input.value);
+        linesEl.textContent = `${Math.min(5, n)} / 5 líneas con contenido`;
+      });
+
+      btnSave.addEventListener("click", () => {
+        const txt = input.value.trim();
+        if (txt) localStorage.setItem(keyTxt, txt);
+        else localStorage.removeItem(keyTxt);
+
+        const n = contarLineasConContenido(txt);
+        const yaEstaba = localStorage.getItem(`${PREFIX}${keyDone}`) === "1";
+
+        if (n >= 5) {
+          registrarItemReversible(keyDone, true);
+          sonarEfecto("celebrar");
+          if (!yaEstaba) mostrarFlotanteXP(btnSave, "+10 XP");
+        } else {
+          registrarItemReversible(keyDone, false);
+          sonarEfecto("pop");
+        }
+        pintarEstadoCard();
+        actualizarGlobal();
+      });
+
+      btnClear.addEventListener("click", () => {
+        input.value = "";
+        localStorage.removeItem(keyTxt);
+        registrarItemReversible(keyDone, false);
+        sonarEfecto("pop");
+        pintarEstadoCard();
+        actualizarGlobal();
+      });
+
+      btnTimer.addEventListener("click", () => {
+        if (timerInterval) {
+          window.clearInterval(timerInterval);
+          timerInterval = undefined;
+          btnTimer.textContent = "Reloj 5 min sin apuntes";
+          return;
+        }
+        timerFin = Date.now() + 5 * 60 * 1000;
+        sonarEfecto("pop");
+        const tick = () => {
+          const rest = Math.max(0, Math.ceil((timerFin - Date.now()) / 1000));
+          const m = String(Math.floor(rest / 60)).padStart(2, "0");
+          const s = String(rest % 60).padStart(2, "0");
+          btnTimer.textContent = rest > 0 ? `${m}:${s} (detener)` : "¡Tiempo! (reiniciar 5m)";
+          if (rest <= 0) {
+            window.clearInterval(timerInterval);
+            timerInterval = undefined;
+            sonarEfecto("repasar");
+          }
+        };
+        tick();
+        timerInterval = window.setInterval(tick, 500);
+      });
+
+      window.addEventListener("roadmap:gamificacion", (ev) => {
+        const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+        if (motivo === "reset" || motivo === "import") {
+          pintarEstadoCard();
+          actualizarGlobal();
+        }
+      });
+
+      pintarEstadoCard();
+    });
+
+    actualizarGlobal();
+  });
+</script>
+
+<style>
+  .rd-aws-bitacora {
+    margin: 1.1rem 0;
+    padding: 1rem 1.05rem;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  .rd-aws-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-aws-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+
+  .rd-aws-title {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-aws-global-pill {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.16rem 0.6rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-aws-bar-track {
+    width: 100%;
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--sl-color-gray-5);
+    overflow: hidden;
+  }
+  .rd-aws-bar-fill {
+    width: 100%;
+    height: 100%;
+    background: var(--rd-emerald);
+    transform-origin: left center;
+    transition: transform 240ms ease;
+  }
+
+  .rd-aws-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .rd-aws-card {
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-md);
+    background: var(--rd-surface-elevated);
+    overflow: hidden;
+  }
+  .rd-aws-card[open] {
+    border-color: var(--rd-border-strong);
+  }
+
+  .rd-aws-summary {
+    list-style: none;
+    cursor: pointer;
+    min-height: 3.1rem;
+    padding: 0.65rem 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+  }
+  .rd-aws-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .rd-aws-sum-izq {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+
+  .rd-aws-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.45rem;
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    flex-shrink: 0;
+  }
+
+  .rd-aws-ctitle {
+    display: block;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-aws-cmeta {
+    display: block;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+
+  .rd-aws-status {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-aws-status[data-tono="ok"] {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-aws-status[data-tono="draft"] {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-aws-body {
+    padding: 0.75rem 0.85rem;
+    border-top: 1px solid var(--sl-color-hairline);
+    background: var(--rd-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .rd-aws-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-aws-lines-count {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-aws-textarea {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-sm);
+    line-height: 1.5;
+    resize: vertical;
+  }
+
+  .rd-aws-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .rd-aws-btn {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.8rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+  }
+  .rd-aws-btn-ok {
+    background: var(--sl-color-text-accent);
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
+  }
+</style>

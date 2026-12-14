@@ -236,6 +236,63 @@ const repasosAgendados = clases
     <div class="rd-fases-list" data-fases-list></div>
   </div>
 
+  <!-- Cola interactiva de Repasos de Sábado (1.º → 2.º → +3 sábados) -->
+  <div class="rd-sabados-box" data-sabados-box>
+    <div class="rd-sabados-header">
+      <div>
+        <span class="rd-fases-title">Cola de repasos de sábado (1.º → 2.º → +3 sábados)</span>
+        <p class="rd-sabados-desc">
+          Cada ejercicio con 0 o 1 se repite desde cero en papel tres sábados. Si fallas en un
+          repaso, vuelve a la etapa 1.
+        </p>
+      </div>
+      <span class="rd-kpi-badge" data-sabados-count>
+        0 activos
+      </span>
+    </div>
+
+    <div class="rd-sabados-list" data-sabados-list></div>
+
+    <form class="rd-sabados-form" data-sabados-form>
+      <label class="rd-sabados-field">
+        <span class="sr-only">Clase o proyecto de origen</span>
+        <select class="rd-sabados-select" data-sabado-clase>
+          {clases.map((c) => (
+            <option value={`${c.titulo}::${base}${c.href}`}>{c.titulo}</option>
+          ))}
+        </select>
+      </label>
+      <label class="rd-sabados-field rd-sabados-field-grow">
+        <span class="sr-only">Nombre del ejercicio a repasar</span>
+        <input
+          type="text"
+          class="rd-sabados-input"
+          placeholder="Ej. Two Sum en O(n), copiarObjeto o Lucky Numbers…"
+          autocomplete="off"
+          data-sabado-titulo
+          required
+        />
+      </label>
+      <button type="submit" class="rd-respaldo-btn rd-sabado-add-btn">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <line x1="12" x2="12" y1="5" y2="19"></line>
+          <line x1="5" x2="19" y1="12" y2="12"></line>
+        </svg>
+        Agendar sábado
+      </button>
+    </form>
+  </div>
+
   <!-- Barra de filtros con objetivos táctiles >= 44px -->
   <div class="rd-controles-fila">
     <div class="rd-filtros" role="tablist" aria-label="Filtrar clases por estado">
@@ -391,11 +448,17 @@ const repasosAgendados = clases
 <script>
   import {
     PREFIX,
+    agendarRepasoSabado,
     diasHastaInicio,
+    eliminarRepasoSabado,
     emitirCambio,
+    fechaLocalISO,
     mostrarFlotanteXP,
+    obtenerRepasosSabado,
     registrarItemReversible,
+    registrarResultadoRepasoSabado,
     reiniciarProgresoLocal,
+    sonarEfecto,
   } from "../scripts/gamificacion";
 
   function etapaPorSemana(sem: number): string {
@@ -481,13 +544,18 @@ const repasosAgendados = clases
         kpiTiempoSub.textContent = `${etapaPorSemana(semanaActual)} · ${horasTxt}`;
       }
 
-      let repasos: Array<{ titulo: string; fecha: string }> = [];
+      let repasosRepo: Array<{ titulo: string; fecha: string }> = [];
       try {
-        repasos = JSON.parse(root.dataset.repasos ?? "[]");
+        repasosRepo = JSON.parse(root.dataset.repasos ?? "[]");
       } catch {
-        repasos = [];
+        repasosRepo = [];
       }
-      const hoyIso = ahora.toISOString().slice(0, 10);
+      const repasosLocales = obtenerRepasosSabado()
+        .filter((r) => !r.dominado)
+        .map((r) => ({ titulo: r.titulo, fecha: r.proximoSabado }));
+
+      const repasos = [...repasosRepo, ...repasosLocales];
+      const hoyIso = fechaLocalISO(ahora);
       if (repasos.length > 0) {
         const vencidos = repasos.filter((r) => r.fecha <= hoyIso);
         kpiRepasoBadge.textContent = `${repasos.length} repaso${repasos.length > 1 ? "s" : ""}`;
@@ -503,6 +571,143 @@ const repasosAgendados = clases
         kpiRepasoSub.textContent = proximoSabadoTexto(ahora);
       }
     }
+
+    const sabadosList = root.querySelector<HTMLElement>("[data-sabados-list]")!;
+    const sabadosCount = root.querySelector<HTMLElement>("[data-sabados-count]")!;
+    const sabadosForm = root.querySelector<HTMLFormElement>("[data-sabados-form]");
+    const sabadoClaseSelect = root.querySelector<HTMLSelectElement>("[data-sabado-clase]");
+    const sabadoTituloInput = root.querySelector<HTMLInputElement>("[data-sabado-titulo]");
+
+    function pintarColaSabados() {
+      const hoyIso = fechaLocalISO();
+      const todos = obtenerRepasosSabado().sort((a, b) => {
+        if (a.dominado !== b.dominado) return a.dominado ? 1 : -1;
+        return a.proximoSabado.localeCompare(b.proximoSabado);
+      });
+      const activos = todos.filter((r) => !r.dominado);
+      sabadosCount.textContent = activos.length === 1 ? "1 activo" : `${activos.length} activos`;
+      sabadosCount.classList.toggle(
+        "alerta",
+        activos.some((r) => r.proximoSabado <= hoyIso),
+      );
+
+      sabadosList.innerHTML = "";
+      if (todos.length === 0) {
+        const vacio = document.createElement("p");
+        vacio.className = "rd-sabados-empty";
+        vacio.textContent =
+          "No tienes ejercicios con 0 o 1 pendientes para el sábado. Si alguno se te resiste en papel, agéndalo aquí o desde su cronómetro.";
+        sabadosList.appendChild(vacio);
+        return;
+      }
+
+      todos.forEach((item) => {
+        const row = document.createElement("div");
+        const vencido = !item.dominado && item.proximoSabado <= hoyIso;
+        row.className = item.dominado
+          ? "rd-sabado-item dominado"
+          : vencido
+            ? "rd-sabado-item vencido"
+            : "rd-sabado-item";
+
+        const info = document.createElement("div");
+        info.className = "rd-sabado-info";
+
+        const top = document.createElement("div");
+        top.className = "rd-sabado-top";
+
+        const tituloLink = document.createElement("a");
+        tituloLink.href = item.href;
+        tituloLink.className = "rd-sabado-titulo";
+        tituloLink.textContent = item.titulo;
+
+        const etapaPill = document.createElement("span");
+        etapaPill.className = item.dominado ? "rd-nota-chip" : "rd-kpi-badge";
+        etapaPill.textContent = item.dominado ? "Dominado (3/3)" : `Etapa ${item.etapa}/3`;
+
+        const fechaPill = document.createElement("span");
+        fechaPill.className = vencido ? "rd-repaso-chip" : "rd-sabado-fecha";
+        fechaPill.textContent = item.dominado
+          ? "Ciclo completado"
+          : vencido
+            ? `¡Toca hoy! (${item.proximoSabado})`
+            : `Sáb ${item.proximoSabado}`;
+
+        top.append(tituloLink, etapaPill, fechaPill);
+
+        const sub = document.createElement("span");
+        sub.className = "rd-sabado-sub";
+        sub.textContent = item.clase;
+
+        info.append(top, sub);
+
+        const acciones = document.createElement("div");
+        acciones.className = "rd-sabado-acciones";
+
+        if (!item.dominado) {
+          const btnOk = document.createElement("button");
+          btnOk.type = "button";
+          btnOk.className = "rd-sabado-btn ok";
+          btnOk.textContent = item.etapa === 3 ? "Salió (graduar)" : "Salió en tiempo";
+          btnOk.addEventListener("click", () => {
+            registrarResultadoRepasoSabado(item.id, true);
+            sonarEfecto("celebrar");
+            actualizarCalendario();
+            pintarColaSabados();
+          });
+
+          const btnFallo = document.createElement("button");
+          btnFallo.type = "button";
+          btnFallo.className = "rd-sabado-btn fallo";
+          btnFallo.textContent = "Falló (etapa 1)";
+          btnFallo.addEventListener("click", () => {
+            registrarResultadoRepasoSabado(item.id, false);
+            sonarEfecto("repasar");
+            actualizarCalendario();
+            pintarColaSabados();
+          });
+
+          acciones.append(btnOk, btnFallo);
+        }
+
+        const btnQuitar = document.createElement("button");
+        btnQuitar.type = "button";
+        btnQuitar.className = "rd-sabado-btn quitar";
+        btnQuitar.setAttribute("aria-label", `Quitar ${item.titulo} de la cola`);
+        btnQuitar.textContent = "Quitar";
+        btnQuitar.addEventListener("click", () => {
+          eliminarRepasoSabado(item.id);
+          sonarEfecto("pop");
+          actualizarCalendario();
+          pintarColaSabados();
+        });
+
+        acciones.append(btnQuitar);
+        row.append(info, acciones);
+        sabadosList.appendChild(row);
+      });
+    }
+
+    sabadosForm?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const titulo = sabadoTituloInput?.value.trim() ?? "";
+      if (!titulo) return;
+      const [claseNombre, claseHref] = (sabadoClaseSelect?.value ?? "::#").split("::");
+      const slug = titulo
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+      agendarRepasoSabado({
+        id: `manual-${slug}-${Date.now().toString(36)}`,
+        titulo,
+        clase: claseNombre || " Práctica",
+        href: claseHref || "#",
+      });
+      if (sabadoTituloInput) sabadoTituloInput.value = "";
+      sonarEfecto("check");
+      actualizarCalendario();
+      pintarColaSabados();
+    });
 
     function pintarTodo() {
       const filas = Array.from(root.querySelectorAll<HTMLTableRowElement>("tr[data-clase]"));
@@ -773,10 +978,37 @@ const repasosAgendados = clases
       if (msg) msg.textContent = "Respaldo descargado.";
     });
 
+    const PREFIJOS_PERMITIDOS = [
+      "check:",
+      "aprobada:",
+      "fecha:",
+      "total:",
+      "bonos-xp",
+      "sonido-mute",
+      "mascota-dormida",
+      "pista:",
+      "retos-pendientes",
+      "repasos-sabado",
+      "crono:",
+      "puntaje:",
+      "pred:",
+      "pred-txt:",
+      "aws5:",
+      "aws-txt:",
+      "flash:",
+      "sim-resp:",
+      "nota-entrega:",
+      "codigo-entrega:",
+      "tests-entrega:",
+    ];
+
     inputImportar?.addEventListener("change", async () => {
       const archivo = inputImportar.files?.[0];
       if (!archivo) return;
       try {
+        if (archivo.size > 512 * 1024) {
+          throw new Error("Archivo demasiado grande (máximo 512 KB)");
+        }
         const texto = await archivo.text();
         const datos = JSON.parse(texto) as Record<string, unknown>;
         if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
@@ -784,22 +1016,43 @@ const repasosAgendados = clases
         }
         let importados = 0;
         for (const [k, v] of Object.entries(datos)) {
-          if (k.startsWith(PREFIX) && typeof v === "string") {
+          if (
+            k === "__proto__" ||
+            k === "constructor" ||
+            k === "prototype" ||
+            !k.startsWith(PREFIX) ||
+            typeof v !== "string" ||
+            v.length > 100_000
+          ) {
+            continue;
+          }
+          const subClave = k.slice(PREFIX.length);
+          const permitida = PREFIJOS_PERMITIDOS.some(
+            (p) => subClave === p || (p.endsWith(":") && subClave.startsWith(p)),
+          );
+          if (permitida) {
             localStorage.setItem(k, v);
             importados++;
           }
         }
         pintarTodo();
         emitirCambio("import");
-        if (msg) msg.textContent = `Avance restaurado (${importados} registros).`;
+        if (msg) msg.textContent = `Avance restaurado (${importados} registros verificados).`;
       } catch {
-        if (msg) msg.textContent = "No se pudo leer el archivo JSON.";
+        if (msg) msg.textContent = "Archivo JSON rechazado por formato o tamaño.";
       } finally {
         inputImportar.value = "";
       }
     });
 
+    window.addEventListener("roadmap:gamificacion", () => {
+      actualizarCalendario();
+      pintarColaSabados();
+      pintarTodo();
+    });
+
     actualizarCalendario();
+    pintarColaSabados();
     pintarTodo();
   });
 </script>
@@ -1270,5 +1523,157 @@ const repasosAgendados = clases
   .rd-respaldo-msg {
     font-size: var(--sl-text-sm);
     color: var(--sl-color-gray-2);
+  }
+
+  /* Cola de repasos de sábado */
+  .rd-sabados-box {
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--rd-border);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+  }
+  .rd-sabados-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+  }
+  .rd-sabados-desc {
+    margin: 0.2rem 0 0;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-sabados-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .rd-sabados-list :global(.rd-sabados-empty) {
+    margin: 0;
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--rd-radius-sm);
+    background: var(--rd-surface-elevated);
+    border: 1px dashed var(--rd-border);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-2);
+  }
+  .rd-sabados-list :global(.rd-sabado-item) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+  }
+  .rd-sabados-list :global(.rd-sabado-item.vencido) {
+    border-color: var(--rd-amber);
+  }
+  .rd-sabados-list :global(.rd-sabado-item.dominado) {
+    opacity: 0.78;
+  }
+  .rd-sabados-list :global(.rd-sabado-info) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .rd-sabados-list :global(.rd-sabado-top) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .rd-sabados-list :global(.rd-sabado-titulo) {
+    font-weight: 700;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .rd-sabados-list :global(.rd-sabado-titulo:hover) {
+    text-decoration: underline;
+    color: var(--sl-color-text-accent);
+  }
+  .rd-sabados-list :global(.rd-sabado-fecha) {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-2);
+  }
+  .rd-sabados-list :global(.rd-sabado-sub) {
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-sabados-list :global(.rd-sabado-acciones) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .rd-sabados-list :global(.rd-sabado-btn) {
+    cursor: pointer;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    color: var(--sl-color-gray-2);
+  }
+  .rd-sabados-list :global(.rd-sabado-btn.ok) {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-sabados-list :global(.rd-sabado-btn.fallo) {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+  .rd-sabados-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    align-items: center;
+  }
+  .rd-sabados-field {
+    display: flex;
+  }
+  .rd-sabados-field-grow {
+    flex: 1 1 14rem;
+  }
+  .rd-sabados-select,
+  .rd-sabados-input {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
+    font-size: var(--sl-text-sm);
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-white);
+  }
+  .rd-sabados-input {
+    width: 100%;
+  }
+  .rd-sabado-add-btn {
+    background: var(--sl-color-accent-low);
+    border-color: var(--rd-border-strong);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    border: 0;
   }
 </style>

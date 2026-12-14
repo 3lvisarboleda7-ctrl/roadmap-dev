@@ -1,0 +1,182 @@
+---
+/**
+ * Calentamiento dinámico de 10 minutos al inicio de cada clase.
+ * - Consulta la cola de repasos espaciados (`roadmap-dev:repasos-sabado`) para priorizar
+ *   automáticamente el ejercicio más urgente con puntaje 0 o 1.
+ * - Si la cola está limpia, muestra la sugerencia por defecto de la clase.
+ */
+import Cronometro from "./Cronometro.astro";
+
+interface Props {
+  idCrono?: string;
+  sugerencia: string;
+}
+
+const { idCrono = "", sugerencia } = Astro.props;
+---
+
+<div class="rd-calentamiento" data-calentamiento>
+  <Cronometro minutos={10} titulo="Calentamiento en papel" id={idCrono} />
+
+  <div class="rd-cal-card not-content">
+    <div class="rd-cal-default" data-cal-default>
+      <span class="rd-cal-tag">Calentamiento sugerido</span>
+      <p class="rd-cal-text">{sugerencia}</p>
+    </div>
+
+    <div class="rd-cal-prioridad" data-cal-prioridad hidden>
+      <div class="rd-cal-prio-top">
+        <span class="rd-cal-tag rd-cal-tag-amber">Prioridad de tu cola de repaso</span>
+        <span class="rd-cal-etapa" data-cal-etapa>
+          Etapa 1/3
+        </span>
+      </div>
+      <p class="rd-cal-text">
+        Rehaz desde cero en papel <a href="#" data-cal-link></a> (<span data-cal-origen></span>)
+        antes de empezar los bloques nuevos.
+      </p>
+      <div class="rd-cal-actions">
+        <button type="button" class="rd-cal-btn ok" data-cal-ok>
+          Me salió en ≤10 min (avanzar etapa)
+        </button>
+        <a class="rd-cal-btn" href="/roadmap-dev/inicio/progreso/">
+          Ver cola completa en Progreso
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import {
+    obtenerRepasosSabado,
+    registrarResultadoRepasoSabado,
+    sonarEfecto,
+  } from "../scripts/gamificacion";
+
+  document.querySelectorAll<HTMLDivElement>("[data-calentamiento]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    const boxDefault = root.querySelector<HTMLDivElement>("[data-cal-default]")!;
+    const boxPrio = root.querySelector<HTMLDivElement>("[data-cal-prioridad]")!;
+    const etapaEl = root.querySelector<HTMLSpanElement>("[data-cal-etapa]")!;
+    const linkEl = root.querySelector<HTMLAnchorElement>("[data-cal-link]")!;
+    const origenEl = root.querySelector<HTMLSpanElement>("[data-cal-origen]")!;
+    const btnOk = root.querySelector<HTMLButtonElement>("[data-cal-ok]")!;
+
+    let idActivo = "";
+
+    function actualizar() {
+      const activos = obtenerRepasosSabado()
+        .filter((r) => !r.dominado)
+        .sort((a, b) => a.proximoSabado.localeCompare(b.proximoSabado));
+
+      if (activos.length === 0) {
+        idActivo = "";
+        boxDefault.hidden = false;
+        boxPrio.hidden = true;
+        return;
+      }
+
+      const primero = activos[0];
+      idActivo = primero.id;
+      boxDefault.hidden = true;
+      boxPrio.hidden = false;
+      etapaEl.textContent = `Etapa ${primero.etapa}/3 · Sáb ${primero.proximoSabado}`;
+      linkEl.textContent = primero.titulo;
+      linkEl.href = primero.href;
+      origenEl.textContent = primero.clase;
+    }
+
+    btnOk.addEventListener("click", () => {
+      if (!idActivo) return;
+      registrarResultadoRepasoSabado(idActivo, true);
+      sonarEfecto("celebrar");
+      actualizar();
+    });
+
+    window.addEventListener("roadmap:gamificacion", actualizar);
+    actualizar();
+  });
+</script>
+
+<style>
+  .rd-cal-card {
+    margin: 0.75rem 0 1rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+  }
+  .rd-cal-prio-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+  }
+  .rd-cal-tag {
+    display: inline-block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    margin-bottom: 0.35rem;
+  }
+  .rd-cal-prio-top .rd-cal-tag {
+    margin-bottom: 0;
+  }
+  .rd-cal-tag-amber {
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+  }
+  .rd-cal-etapa {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+  }
+  .rd-cal-text {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-1);
+    line-height: 1.55;
+  }
+  .rd-cal-text a {
+    font-weight: 700;
+    color: var(--sl-color-text-accent);
+  }
+  .rd-cal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.65rem;
+  }
+  .rd-cal-btn {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.35rem 0.85rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
+    text-decoration: none;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+    color: var(--sl-color-gray-1);
+  }
+  .rd-cal-btn.ok {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+</style>

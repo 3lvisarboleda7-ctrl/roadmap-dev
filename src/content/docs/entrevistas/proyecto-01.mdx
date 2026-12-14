@@ -1,6 +1,6 @@
 ---
 title: Proyecto 01 · Defensa del buscador semántico
-description: Pitch, repreguntas y pizarra del buscador, como en una entrevista.
+description: Pitch, repreguntas en vivo con grabadora local y pizarra del buscador, como en una entrevista.
 sidebar:
   order: 1
   label: Proyecto 01 · Buscador
@@ -9,8 +9,10 @@ sidebar:
 import Checklist from "../../../components/Checklist.astro";
 import Cronometro from "../../../components/Cronometro.astro";
 import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
+import SimuladorEntrevista from "../../../components/SimuladorEntrevista.astro";
 
-Objetivo: poder explicar y defender tu buscador sin IA ni notas, como en una entrevista. Tiempo total: 40 minutos.
+Objetivo: poder explicar y defender tu buscador sin IA ni notas, como en una entrevista. **Integrado en la Semana 1** junto con la [Clase 01](/roadmap-dev/fase-1/clase-01/). Tiempo total: 40 minutos.
 
 ## Lo que ya sabemos del proyecto
 
@@ -22,15 +24,54 @@ Objetivo: poder explicar y defender tu buscador sin IA ni notas, como en una ent
 
 ## Parte A · Pitch (10 min, por escrito)
 
-<Cronometro minutos={10} titulo="Parte A · Pitch" />
+<Cronometro id="p01-pitch" minutos={10} titulo="Parte A · Pitch" />
 
 Explica el proyecto en un máximo de 2 minutos de lectura con esta estructura: **problema**, **solución y arquitectura**, **tu rol** y **resultado**. Incluye un momento de "probamos A, medimos y elegimos B".
 
 ## Parte B · Repreguntas (20 min)
 
-<Cronometro minutos={20} titulo="Parte B · Repreguntas" />
+Responde en voz alta con el **simulador a ciegas**: destapa una repregunta a la vez, graba tu voz (queda guardada por pregunta para que la descargues si gustas y se transcribe automáticamente en español) y envía el paquete al final en el chat para que **el entrevistador evalúe tus respuestas** (sin autocalificación tuya).
 
-Responde como frente al entrevistador. "No lo sé" es válido.
+<SimuladorEntrevista
+  proyectoId="proyecto-01"
+  minutosPorPregunta={4}
+  preguntas={[
+    {
+      categoria: "1 · Embeddings",
+      enunciado:
+        "¿Qué modelo de embeddings usaste? ¿Cuántas dimensiones tenía y corría en local o por API?",
+    },
+    {
+      categoria: "2 · Chunking",
+      enunciado:
+        "¿Vectorizabas el documento completo o por fragmentos (chunking)? ¿Con qué criterio definiste el tamaño?",
+    },
+    {
+      categoria: "3 · Búsqueda en dos etapas",
+      enunciado:
+        "¿Por qué hiciste búsqueda en dos etapas (pgvector + reranker) en vez de pasar todos los documentos directamente por el reranker?",
+    },
+    {
+      categoria: "4 · Evidencia empírica en OCR",
+      enunciado:
+        "Descartaste un modelo previo de corrección de imagen y dejaste Tesseract puro. ¿Cómo mediste que era mejor?",
+    },
+    {
+      categoria: "5 · Colaboración de 5 usuarios",
+      enunciado:
+        "¿Cómo veían los 5 usuarios los cambios en tarjetas y etiquetas, y qué pasa si dos editan la misma tarjeta a la vez?",
+    },
+    {
+      categoria: "Reserva · Escala e índices pgvector",
+      enunciado:
+        "Si pasas de miles a un millón de fragmentos en PostgreSQL, ¿qué operador usas para distancia coseno y qué índice elegirías entre HNSW e IVFFlat?",
+    },
+  ]}
+/>
+
+<Cronometro id="p01-repreguntas" minutos={20} titulo="Parte B · Redacción de las 5 repreguntas" />
+
+Responde por escrito las 5 preguntas principales para tu entrega. "No lo sé" es válido:
 
 1. ¿Qué modelo de embeddings usaste? ¿Cuántas dimensiones tenía? ¿Corría local o por API?
 2. ¿Vectorizabas el documento completo o por fragmentos (chunking)? ¿Por qué?
@@ -42,7 +83,7 @@ Responde como frente al entrevistador. "No lo sé" es válido.
 
 ## Parte C · Pizarra (10 min, en papel)
 
-<Cronometro minutos={10} titulo="Parte C · Pizarra" />
+<Cronometro id="p01-pizarra" minutos={10} titulo="Parte C · Pizarra" />
 
 Dibuja el flujo completo con cajas y flechas, desde que llega el PDF escaneado hasta que el usuario recibe el enlace. Incluye la etapa de reranking y marca dónde estaba el preprocesamiento descartado.
 
@@ -50,7 +91,26 @@ Dibuja el flujo completo con cajas y flechas, desde que llega el PDF escaneado h
 
 - Chat: **"Proyecto 01 · Buscador"**, dentro del proyecto.
 
-<Checklist id="proyecto-01" items={["Pitch escrito", "Cinco repreguntas respondidas", "Foto del diagrama"]} />
+<Checklist
+  id="proyecto-01"
+  items={["Pitch escrito", "Cinco repreguntas respondidas", "Foto del diagrama"]}
+/>
+
+<ReporteEntrega
+  claseId="proyecto-01"
+  tituloClase="Proyecto 01 · Defensa del buscador semántico"
+  pedirCodigo={false}
+  ejercicios={[
+    { id: "p01-pitch", nombre: "Parte A · Pitch escrito", metaMinutos: 10 },
+    {
+      id: "p01-repreguntas",
+      nombre: "Parte B · Cinco repreguntas",
+      metaMinutos: 20,
+      pistaId: "p01-reranker",
+    },
+    { id: "p01-pizarra", nombre: "Parte C · Pizarra en papel", metaMinutos: 10 },
+  ]}
+/>
 
 ## Corrección
 

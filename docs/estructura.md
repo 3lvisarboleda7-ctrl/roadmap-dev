@@ -31,22 +31,22 @@ flowchart LR
 
 ## Carpetas
 
-| Ruta                                   | Qué contiene                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `src/content/docs/index.mdx`           | Inicio: cómo funciona, plantilla de cada clase y reglas del entrenamiento                               |
-| `src/content/docs/inicio/`             | Roadmap, webs y repositorios de apoyo, tabla de progreso                                                |
-| `src/content/docs/diagnostico/`        | Clase 00 · Diagnóstico                                                                                  |
-| `src/content/docs/fase-1/` … `fase-6/` | `index.mdx` con el resumen de la fase y una `clase-NN.mdx` por clase                                    |
-| `src/content/docs/entrevistas/`        | Pista paralela de entrevistas: simulacros y proyectos de defensa (Proyectos 01 y 02)                    |
-| `src/content/docs/aws/`                | Pista paralela cloud: cursos de AWS y mini proyecto                                                     |
-| `src/components/`                      | `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`, `Mascota`, `BannerMascotaHero` y `PistasClawd` |
-| `src/scripts/gamificacion.ts`          | Motor compartido de racha diaria, niveles XP, efectos Web Audio y confeti pixelado                      |
-| `public/arquitectura.html`             | Visor interactivo de arquitectura generado y validado con Archify                                       |
-| `templates/clase.mdx`                  | Plantilla para cada clase nueva (no se publica)                                                         |
-| `docs/`                                | Documentación del proyecto (no se publica)                                                              |
-| `public/`                              | Favicon e íconos de la app instalable                                                                   |
-| `.github/workflows/`                   | `check.yml` revisa cada PR; `deploy.yml` publica con cada merge a `main`                                |
-| `CLAUDE.md`                            | Memoria del proyecto para Claude Code: objetivo, reglas y convenciones                                  |
+| Ruta                                   | Qué contiene                                                                                                                                                                                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/content/docs/index.mdx`           | Inicio: cómo funciona, plantilla de cada clase y reglas del entrenamiento                                                                                                                                                                                           |
+| `src/content/docs/inicio/`             | Roadmap, webs y repositorios de apoyo, tabla de progreso                                                                                                                                                                                                            |
+| `src/content/docs/diagnostico/`        | Clase 00 · Diagnóstico                                                                                                                                                                                                                                              |
+| `src/content/docs/fase-1/` … `fase-6/` | `index.mdx` con el resumen de la fase y una `clase-NN.mdx` por clase                                                                                                                                                                                                |
+| `src/content/docs/entrevistas/`        | Pista paralela de entrevistas: simulacros y proyectos de defensa (Proyectos 01 y 02)                                                                                                                                                                                |
+| `src/content/docs/aws/`                | Pista paralela cloud: cursos de AWS y mini proyecto                                                                                                                                                                                                                 |
+| `src/components/`                      | `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`, `Calentamiento`, `TrazaEjecucion`, `MicroQuiz`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `Mascota`, `BannerMascotaHero`, `GraficosProgreso` y `PistasClawd` |
+| `src/scripts/gamificacion.ts`          | Motor compartido de racha reversible, cola de repasos de sábado (`1.º → 2.º → +3 sábados`), niveles XP, efectos Web Audio y confeti pixelado                                                                                                                        |
+| `public/arquitectura.html`             | Visor interactivo de arquitectura generado y validado con Archify                                                                                                                                                                                                   |
+| `templates/clase.mdx`                  | Plantilla para cada clase nueva (no se publica)                                                                                                                                                                                                                     |
+| `docs/`                                | Documentación del proyecto (no se publica)                                                                                                                                                                                                                          |
+| `public/`                              | Favicon e íconos de la app instalable                                                                                                                                                                                                                               |
+| `.github/workflows/`                   | `check.yml` revisa cada PR; `deploy.yml` publica con cada merge a `main`                                                                                                                                                                                            |
+| `CLAUDE.md`                            | Memoria del proyecto para Claude Code: objetivo, reglas y convenciones                                                                                                                                                                                              |
 
 ## Cómo se arma el menú lateral
 

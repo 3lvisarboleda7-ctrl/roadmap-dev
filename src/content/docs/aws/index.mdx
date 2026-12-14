@@ -1,49 +1,194 @@
 ---
 title: Pista cloud (AWS)
-description: Teoría desde ya, conexión con el backend en la fase 4 y despliegue en la fase 6.
+description: Bitácora interactiva de 5 líneas por curso, tarjetas de entrevista y mini proyecto orientado a eventos.
 sidebar:
   order: 0
   label: Plan de la pista
 ---
 
 import { Steps, Aside } from "@astrojs/starlight/components";
+import BitacoraAWS from "../../../components/BitacoraAWS.astro";
+import Checklist from "../../../components/Checklist.astro";
+import Cronometro from "../../../components/Cronometro.astro";
+import Flashcards from "../../../components/Flashcards.astro";
+import PistasClawd from "../../../components/PistasClawd.astro";
+import ReporteEntrega from "../../../components/ReporteEntrega.astro";
 
-Empieza ya, en paralelo y con 1–2 horas por semana, porque lo necesitas en tu práctica. La parte práctica llega en la fase 6, cuando despliegues tu propio proyecto.
+Avanza integrada dentro de tus clases semanales con **1–2 horas por semana** para que nunca compita a ciegas con el código. Cada clase te indicará qué curso o hito de esta página toca esa semana.
 
 <Steps>
 
-1. **Semanas 1–6 · Teoría.** Primero, los 7 cursos asignados en tu trabajo, en el orden de la lista de abajo. Después, _AWS Cloud Practitioner Essentials_ en AWS Skill Builder (gratis, unas 6–10 horas) como visión general.
+1. **Semanas 1–6 · Los 7 cursos de tu trabajo + visión general.** Avanza un curso por semana en el orden de la bitácora de abajo (en la semana 6 cierras SNS y SES juntos). Después, _AWS Cloud Practitioner Essentials_ en AWS Skill Builder (gratis, unas 6–10 horas, semanas 7–11).
 
-2. **Fase 4 · Conexión con el backend.** Relaciona lo aprendido con tus proyectos: RDS como PostgreSQL gestionado y S3 para guardar archivos, como los PDFs del buscador.
+2. **Fin de Fase 2 / Inicio de Fase 3 · Mini proyecto por eventos.** Dibuja en papel y prueba dentro de la capa gratuita el flujo `S3 → EventBridge → Lambda → SNS/SES`.
 
-3. **Fase 6 · Práctica.** Despliega el proyecto final con el frontend en S3, la API en EC2 o en un contenedor y la base en RDS. Antes de crear cualquier recurso, configura una alarma de presupuesto para no pagar por error.
+3. **Fase 4 · Conexión con tu backend.** Relaciona lo aprendido con el buscador REST: **RDS** como PostgreSQL gestionado y **S3** para guardar documentos originales como los PDFs.
 
-4. **Opcional · Certificación.** Al terminar, puedes rendir el examen Cloud Practitioner (CLF-C02). El curso es gratis, pero el examen tiene costo.
+4. **Fase 6 · Despliegue real.** Despliega el proyecto final con el frontend en S3, la API en EC2 o contenedor y la base en RDS, siempre con alarma de presupuesto previa. (Opcional al terminar: examen Cloud Practitioner CLF-C02).
 
 </Steps>
 
-**Regla para los cursos en video:** toma notas a mano y, al terminar cada módulo, resúmelo en 5 líneas sin mirar. Si no puedes, repite el módulo.
+**Regla de oro para los cursos en video:** toma notas a mano y, al terminar cada módulo, cierra tus apuntes y **resúmelo en 5 líneas sin mirar** en la bitácora interactiva de abajo. Si no te salen las 5 ideas clave, repite el módulo.
 
-## Cursos asignados en el trabajo, en orden de estudio
+## Bitácora de los 7 cursos asignados (en orden)
 
-Van de la infraestructura base a los servicios que reaccionan a eventos. Cada curso se apoya en el anterior.
+Van de la infraestructura de red a los servicios desacoplados por eventos. Tu resumen de cada curso sincroniza automáticamente el estado de la tarjeta paralela dentro de cada clase:
 
-1. **Amazon Networking Basics.** Qué es una VPC, una subred y un security group. Es la base para entender dónde viven tus servidores.
-2. **Amazon EC2 Basics.** Servidores virtuales: tipos de instancia, conexión por SSH y cuánto cuesta tenerlos encendidos.
-3. **Amazon S3.** Almacenamiento de archivos en buckets, permisos y hosting de sitios estáticos.
-4. **AWS Lambda Foundations.** Código que se ejecuta sin administrar servidores, solo cuando ocurre algo.
-5. **Amazon EventBridge.** El "cartero" de eventos: detecta que algo pasó y decide qué servicio debe reaccionar.
-6. **Amazon SNS.** Avisos a varios suscriptores a la vez (patrón publicador–suscriptor).
-7. **Amazon SES.** Envío de correos electrónicos desde tu aplicación.
+<BitacoraAWS
+  cursos={[
+    {
+      id: "aws-1-networking",
+      orden: 1,
+      titulo: "Amazon Networking Basics",
+      semanaSugerida: "Semana 1 · Junto con Clase 01",
+      foco: "VPC, subred pública/privada y security group (dónde viven tus servidores)",
+    },
+    {
+      id: "aws-2-ec2",
+      orden: 2,
+      titulo: "Amazon EC2 Basics",
+      semanaSugerida: "Semana 2 · Fase 1",
+      foco: "Servidores virtuales, familias de instancia, SSH y costo por hora encendida",
+    },
+    {
+      id: "aws-3-s3",
+      orden: 3,
+      titulo: "Amazon S3",
+      semanaSugerida: "Semana 3 · Fase 1",
+      foco: "Buckets, objetos, políticas de permisos y hosting de sitios estáticos",
+    },
+    {
+      id: "aws-4-lambda",
+      orden: 4,
+      titulo: "AWS Lambda Foundations",
+      semanaSugerida: "Semana 4 · Cierre Fase 1",
+      foco: "Ejecución serverless por evento, límites de tiempo y cobro por invocación",
+    },
+    {
+      id: "aws-5-eventbridge",
+      orden: 5,
+      titulo: "Amazon EventBridge",
+      semanaSugerida: "Semana 5 · Inicio Fase 2",
+      foco: "Bus de eventos y reglas de enrutamiento para desacoplar productores y consumidores",
+    },
+    {
+      id: "aws-6-sns",
+      orden: 6,
+      titulo: "Amazon SNS",
+      semanaSugerida: "Semana 6 · Fase 2",
+      foco: "Tópicos publicador–suscriptor (fan-out) para avisar a múltiples destinos a la vez",
+    },
+    {
+      id: "aws-7-ses",
+      orden: 7,
+      titulo: "Amazon SES",
+      semanaSugerida: "Semana 6 · Fase 2",
+      foco: "Envío transaccional de correos con dominio/remitente verificado y entregabilidad",
+    },
+  ]}
+/>
 
-## Mini proyecto cloud
+## Mini proyecto cloud (en papel y capa gratuita)
 
-Al terminar los 7 cursos: al subir un PDF a un bucket S3, EventBridge detecta el evento y dispara una Lambda. La Lambda envía un aviso por SNS a varios suscriptores o un correo con SES. Primero dibújalo en papel y luego constrúyelo dentro de la capa gratuita.
+Al terminar los 7 cursos: al subir un PDF a un bucket **S3**, **EventBridge** detecta el evento y dispara una **Lambda**. La Lambda envía un aviso por **SNS** a varios suscriptores o un correo con **SES**. Primero dibújalo en papel con permisos mínimos (IAM) y luego constrúyelo dentro de la capa gratuita.
 
 <Aside type="caution">
-  Configura la alarma de presupuesto antes de crear cualquier recurso.
+  Configura la alarma de presupuesto (AWS Budgets) antes de crear cualquier recurso en tu cuenta.
 </Aside>
 
-**Pregunta de entrevista asociada:** ¿cuándo usarías SNS y cuándo SES? ¿Qué ganas al conectar los servicios con eventos en vez de llamarlos directamente?
+<Cronometro
+  id="aws-miniproyecto"
+  minutos={45}
+  titulo="Diseño en papel y prueba S3 → EventBridge → Lambda"
+/>
+
+## Entrenamiento oral: preguntas de entrevista cloud
+
+Responde en voz alta antes de voltear cada tarjeta:
+
+<Flashcards
+  deckId="aws-entrevistas"
+  titulo="Decisiones de arquitectura AWS (5 tarjetas clave)"
+  tarjetas={[
+    {
+      id: "sns-vs-ses",
+      dominio: "Mensajería vs. Correo",
+      frente: "¿Cuándo usarías Amazon SNS y cuándo Amazon SES en una aplicación backend?",
+      dorso:
+        "SNS es un bus pub/sub (fan-out) para distribuir un evento a varios sistemas o alertas operativas (colas SQS, Lambdas, SMS, webhooks). SES es específico para correo electrónico a usuarios finales con plantillas HTML, reputación de dominio (DKIM/SPF) y control de rebotes.",
+    },
+    {
+      id: "eventos-vs-directo",
+      dominio: "Desacoplamiento",
+      frente:
+        "¿Qué ganas al conectar S3 → EventBridge → Lambda en vez de hacer que tu API procese y envíe el correo de forma síncrona al subir el PDF?",
+      dorso:
+        "Desacoplas fallos y latencia: la subida responde rápido, puedes agregar nuevos consumidores sin tocar el código que sube el PDF, y EventBridge permite filtrar eventos y reintentar si el consumidor falla temporalmente.",
+    },
+    {
+      id: "sg-vs-subred",
+      dominio: "Redes (VPC)",
+      frente:
+        "Explica en 30 segundos la diferencia entre VPC, subred privada y Security Group.",
+      dorso:
+        "La VPC es tu red virtual aislada en AWS; la subred privada es un segmento sin ruta directa desde Internet (ideal para RDS); el Security Group es el firewall con estado (stateful) pegado a cada instancia que permite solo puertos y orígenes explícitos.",
+    },
+    {
+      id: "rds-s3-buscador",
+      dominio: "Fase 4 · Datos",
+      frente:
+        "En tu buscador de documentos, ¿por qué guardarías los PDFs en S3 y los metadatos/vectores en RDS PostgreSQL en vez de meter los binarios PDF dentro de PostgreSQL?",
+      dorso:
+        "S3 almacena binarios grandes mucho más barato, durable y servible con URLs prefirmadas sin inflar RAM, backups ni I/O del motor SQL; RDS queda liviano y rápido para transacciones, índices, JOINs y búsqueda vectorial.",
+    },
+    {
+      id: "presupuesto-iam",
+      dominio: "Seguridad y costos",
+      frente:
+        "¿Cuáles son las dos primeras configuraciones obligatorias al abrir una cuenta AWS personal para practicar?",
+      dorso:
+        "1) Crear una alarma en AWS Budgets (por ejemplo a USD 1) y alertas de capa gratuita para detectar cobros inesperados; 2) No trabajar con el usuario root: activar MFA y usar roles/usuarios IAM con mínimo privilegio.",
+    },
+  ]}
+/>
+
+## Seguimiento y entrega de la pista
+
+<Checklist
+  id="pista-aws"
+  items={[
+    "Alarma de presupuesto configurada antes de crear recursos",
+    "7 cursos asignados resumidos en 5 líneas sin mirar apuntes",
+    "Diagrama en papel del flujo S3 → EventBridge → Lambda → SNS/SES",
+    "Tarjetas de entrevista cloud respondidas en voz alta",
+  ]}
+/>
+
+<ReporteEntrega
+  claseId="pista-aws"
+  tituloClase="Pista Cloud (AWS) · 7 cursos y mini proyecto"
+  pedirCodigo={false}
+  ejercicios={[
+    {
+      id: "aws-miniproyecto",
+      nombre: "Mini proyecto S3 → EventBridge → Lambda → SNS/SES",
+      metaMinutos: 45,
+      pistaId: "aws-flujo-eventos",
+    },
+  ]}
+/>
 
 Fuente: [AWS Cloud Practitioner](https://aws.amazon.com/training/learn-about/cloud-practitioner/)
+
+<PistasClawd
+  ejercicios={[
+    {
+      id: "aws-flujo-eventos",
+      nombre: "Flujo S3 → EventBridge → Lambda",
+      pista1:
+        "En tu diagrama en papel separa tres piezas: quién emite el hecho (objeto creado en S3), qué regla filtra en EventBridge (por ejemplo solo sufijo .pdf) y qué permisos IAM necesita la Lambda.",
+      pista2:
+        "Recuerda habilitar el envío de notificaciones de S3 hacia EventBridge en el bucket, y dar al rol de ejecución de Lambda únicamente permiso de publicar en ese tópico SNS o enviar con SES (mínimo privilegio).",
+    },
+  ]}
+/>

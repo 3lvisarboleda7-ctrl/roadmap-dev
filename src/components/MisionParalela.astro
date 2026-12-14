@@ -1,0 +1,333 @@
+---
+/**
+ * Puente semanal que integra las dos pistas paralelas (Entrevistas y Cloud AWS)
+ * directamente dentro del flujo de cada clase para que nada quede suelto en el menú lateral.
+ * - Lee en tiempo real el avance de localStorage (Checklist del proyecto de defensa y Bitácora de 5 líneas AWS).
+ */
+export interface BloqueMision {
+  titulo: string;
+  tiempo: string;
+  descripcion: string;
+  href: string;
+  cta: string;
+  /** ID de <Checklist> vinculado (ej. "proyecto-01" o "pista-aws") para mostrar progreso en vivo. */
+  checklistId?: string;
+  totalEsperado?: number;
+  /** ID de curso en <BitacoraAWS> (ej. "aws-1-networking") para verificar resumen de 5 líneas. */
+  awsCursoId?: string;
+}
+
+interface Props {
+  semana: string;
+  entrevistas: BloqueMision;
+  aws: BloqueMision;
+}
+
+const { semana, entrevistas, aws } = Astro.props;
+---
+
+<div class="rd-paralelo not-content" data-mision-paralela>
+  <div class="rd-paralelo-banner">
+    <span class="rd-paralelo-kicker">{semana} · Todo integrado en tu semana (~10 h totales)</span>
+    <p class="rd-paralelo-intro">
+      Tus pistas de <strong>Entrevistas</strong> y <strong>Cloud (AWS)</strong> no van sueltas:
+      estos son los dos bloques concretos que acompañan a esta clase antes de pasar a la siguiente.
+    </p>
+  </div>
+
+  <div class="rd-paralelo-grid">
+    <!-- Tarjeta 1: Pista Entrevistas -->
+    <article
+      class="rd-paralelo-card"
+      data-mision-card
+      data-check-id={entrevistas.checklistId ?? ""}
+      data-total-esp={entrevistas.totalEsperado ?? 0}
+      data-aws-id={entrevistas.awsCursoId ?? ""}
+    >
+      <div class="rd-paralelo-top">
+        <span class="rd-paralelo-track">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" x2="12" y1="19" y2="22"></line>
+          </svg>
+          Paralelo · Entrevistas
+        </span>
+        <span class="rd-paralelo-time">{entrevistas.tiempo}</span>
+      </div>
+
+      <strong class="rd-paralelo-title">{entrevistas.titulo}</strong>
+      <p class="rd-paralelo-desc">{entrevistas.descripcion}</p>
+
+      <div class="rd-paralelo-foot">
+        <span class="rd-paralelo-status" data-mision-status>
+          Sin empezar
+        </span>
+        <a class="rd-paralelo-link" href={entrevistas.href}>
+          {entrevistas.cta} →
+        </a>
+      </div>
+    </article>
+
+    <!-- Tarjeta 2: Pista Cloud (AWS) -->
+    <article
+      class="rd-paralelo-card"
+      data-mision-card
+      data-check-id={aws.checklistId ?? ""}
+      data-total-esp={aws.totalEsperado ?? 0}
+      data-aws-id={aws.awsCursoId ?? ""}
+    >
+      <div class="rd-paralelo-top">
+        <span class="rd-paralelo-track rd-track-aws">
+          <svg
+            viewBox="0 0 24 24"
+            width="15"
+            height="15"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+          </svg>
+          Paralelo · Cloud (AWS)
+        </span>
+        <span class="rd-paralelo-time">{aws.tiempo}</span>
+      </div>
+
+      <strong class="rd-paralelo-title">{aws.titulo}</strong>
+      <p class="rd-paralelo-desc">{aws.descripcion}</p>
+
+      <div class="rd-paralelo-foot">
+        <span class="rd-paralelo-status" data-mision-status>
+          Pendiente
+        </span>
+        <a class="rd-paralelo-link" href={aws.href}>
+          {aws.cta} →
+        </a>
+      </div>
+    </article>
+  </div>
+</div>
+
+<script>
+  import { PREFIX } from "../scripts/gamificacion";
+
+  document.querySelectorAll<HTMLDivElement>("[data-mision-paralela]").forEach((root) => {
+    if (root.dataset.listo === "1") return;
+    root.dataset.listo = "1";
+
+    const cards = Array.from(root.querySelectorAll<HTMLElement>("[data-mision-card]"));
+
+    function actualizarTarjetas() {
+      cards.forEach((card) => {
+        const checkId = card.dataset.checkId ?? "";
+        const totalEsp = Number(card.dataset.totalEsp ?? 0);
+        const awsId = card.dataset.awsId ?? "";
+        const statusEl = card.querySelector<HTMLSpanElement>("[data-mision-status]")!;
+
+        if (awsId) {
+          const listo = localStorage.getItem(`${PREFIX}aws5:${awsId}`) === "1";
+          const borrador = Boolean(localStorage.getItem(`${PREFIX}aws-txt:${awsId}`));
+          if (listo) {
+            statusEl.textContent = "Resumen 5/5 listo";
+            statusEl.dataset.tono = "ok";
+          } else if (borrador) {
+            statusEl.textContent = "Resumen en borrador";
+            statusEl.dataset.tono = "curso";
+          } else {
+            statusEl.textContent = "Resumen 5 líneas pendiente";
+            delete statusEl.dataset.tono;
+          }
+          return;
+        }
+
+        if (checkId) {
+          const aprobada = localStorage.getItem(`${PREFIX}aprobada:${checkId}`) === "1";
+          const guardadoTot = Number(localStorage.getItem(`${PREFIX}total:${checkId}`) ?? 0);
+          const tot = guardadoTot > 0 ? guardadoTot : totalEsp;
+          let hechos = 0;
+          for (let i = 0; i < tot; i++) {
+            if (localStorage.getItem(`${PREFIX}check:${checkId}:${i}`) === "1") hechos++;
+          }
+
+          if (aprobada) {
+            statusEl.textContent = "Aprobado";
+            statusEl.dataset.tono = "ok";
+          } else if (tot > 0 && hechos === tot) {
+            statusEl.textContent = `Listo (${hechos}/${tot})`;
+            statusEl.dataset.tono = "ok";
+          } else if (hechos > 0) {
+            statusEl.textContent = `En curso (${hechos}/${tot})`;
+            statusEl.dataset.tono = "curso";
+          } else {
+            statusEl.textContent = tot > 0 ? `Pendiente (0/${tot})` : "Pendiente";
+            delete statusEl.dataset.tono;
+          }
+        }
+      });
+    }
+
+    window.addEventListener("roadmap:gamificacion", actualizarTarjetas);
+    actualizarTarjetas();
+  });
+</script>
+
+<style>
+  .rd-paralelo {
+    margin: 1.15rem 0;
+    border: 1px solid var(--rd-border-strong);
+    border-radius: var(--rd-radius-lg);
+    background: var(--rd-surface);
+    box-shadow: var(--rd-shadow-sm);
+    overflow: hidden;
+  }
+
+  .rd-paralelo-banner {
+    padding: 0.8rem 1rem;
+    background: var(--sl-color-accent-low);
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-paralelo-kicker {
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-accent-high);
+    margin-bottom: 0.2rem;
+  }
+
+  .rd-paralelo-intro {
+    margin: 0;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-1);
+    line-height: 1.5;
+  }
+
+  .rd-paralelo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+    gap: 0.85rem;
+    padding: 0.95rem 1rem;
+  }
+
+  .rd-paralelo-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.85rem 0.95rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface-elevated);
+  }
+
+  .rd-paralelo-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .rd-paralelo-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-text-accent);
+  }
+  .rd-track-aws {
+    color: var(--rd-amber-text);
+  }
+
+  .rd-paralelo-time {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-gray-2);
+  }
+
+  .rd-paralelo-title {
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-paralelo-desc {
+    margin: 0;
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+    flex-grow: 1;
+  }
+
+  .rd-paralelo-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--sl-color-hairline);
+  }
+
+  .rd-paralelo-status {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-border);
+    color: var(--sl-color-gray-3);
+  }
+  .rd-paralelo-status[data-tono="ok"] {
+    background: var(--rd-emerald-bg);
+    border-color: var(--rd-emerald);
+    color: var(--rd-emerald-text);
+  }
+  .rd-paralelo-status[data-tono="curso"] {
+    background: var(--rd-amber-bg);
+    border-color: var(--rd-amber);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-paralelo-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.3rem 0.75rem;
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: var(--rd-radius-sm);
+    background: var(--sl-color-accent-low);
+    border: 1px solid var(--rd-border-strong);
+    color: var(--sl-color-accent-high);
+  }
+  .rd-paralelo-link:hover {
+    background: var(--sl-color-text-accent);
+    color: var(--sl-color-black);
+  }
+</style>
