@@ -53,7 +53,7 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
           <path d="M22 2 11 13"></path>
           <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
         </svg>
-        <span data-send-label>Enviar entrega directo al editor</span>
+        <span data-send-label>Enviar y evaluar en esta página</span>
       </button>
       <button type="button" class="rd-reporte-copy" data-reporte-copy>
         <svg
@@ -179,7 +179,7 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
     sonarEfecto,
   } from "../scripts/gamificacion";
   import {
-    consultarEvaluacionLocal,
+    consultarEstadoEvaluacionLocal,
     consultarPuenteLocal,
     enviarEntregaAlEditor,
   } from "../scripts/puenteLocal";
@@ -446,6 +446,34 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
       }
     });
 
+    let pollRepTimer: number | undefined;
+
+    function iniciarPollingReporte() {
+      window.clearInterval(pollRepTimer);
+      evalBox.hidden = false;
+      evalTitle.textContent = "El entrevistador está auditando tu entrega y corriendo tests…";
+      sendLabel.textContent = "Evaluando entrega en segundo plano…";
+
+      let intentos = 0;
+      pollRepTimer = window.setInterval(async () => {
+        intentos++;
+        if (!cfg) return;
+        const est = await consultarEstadoEvaluacionLocal(cfg.claseId);
+        if (est.evaluacion) {
+          await cargarDictamenReporte(false);
+        }
+        if (!est.evaluando || intentos >= 36) {
+          window.clearInterval(pollRepTimer);
+          pollRepTimer = undefined;
+          sendLabel.textContent = "Enviar y evaluar en esta página";
+          if (est.evaluacion) {
+            sonarEfecto("celebrar");
+            evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }, 2500);
+    }
+
     btnSendEditor.addEventListener("click", async () => {
       if (!cfg) return;
       const md = construirMarkdown();
@@ -457,18 +485,19 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
           fecha: fechaLocalISO(),
           orales: leerRespuestasSimulador(cfg.claseId),
         },
+        evaluarAhora: true,
       });
       if (res.ok) {
         sonarEfecto("check");
-        sendLabel.textContent = `¡Enviado a ${res.carpeta}! Pídeme la revisión en el chat`;
-        btnSendEditor.classList.add("copiado");
-        window.setTimeout(() => {
-          sendLabel.textContent = "Enviar entrega directo al editor";
-          btnSendEditor.classList.remove("copiado");
-        }, 3200);
+        if (res.evaluando) {
+          iniciarPollingReporte();
+        } else {
+          sendLabel.textContent = `¡Enviado a ${res.carpeta}!`;
+          await cargarDictamenReporte(true);
+        }
       } else {
         sonarEfecto("repasar");
-        sendLabel.textContent = "No se detectó servidor local; usa Copiar";
+        sendLabel.textContent = "Recarga la página (F5) para reconectar";
       }
     });
 
@@ -492,10 +521,14 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
 
     async function cargarDictamenReporte(avisarSiVacio = false) {
       if (!cfg) return;
-      const ev = await consultarEvaluacionLocal(cfg.claseId);
+      const est = await consultarEstadoEvaluacionLocal(cfg.claseId);
+      if (est.evaluando && !pollRepTimer) {
+        iniciarPollingReporte();
+      }
+      const ev = est.evaluacion;
       if (!ev) {
-        if (avisarSiVacio) {
-          btnCheckEval.textContent = 'Pídeme en el chat: "Evalúame"';
+        if (avisarSiVacio && !est.evaluando) {
+          btnCheckEval.textContent = "Pulsa Enviar y evaluar para generar el dictamen";
           window.setTimeout(() => {
             btnCheckEval.textContent = "Ver dictamen en esta página";
           }, 2600);

@@ -7,6 +7,7 @@
 
 export interface EstadoPuenteLocal {
   conectado: boolean;
+  autoEvaluador?: boolean;
   destinoBase?: string;
   archivosCodigo?: string[];
 }
@@ -56,6 +57,7 @@ export async function consultarPuenteLocal(claseId = ""): Promise<EstadoPuenteLo
     if (!resp.ok) return { conectado: false };
     const json = (await resp.json()) as {
       conectado?: boolean;
+      autoEvaluador?: boolean;
       token?: string;
       destinoBase?: string;
       archivosCodigo?: string[];
@@ -66,6 +68,7 @@ export async function consultarPuenteLocal(claseId = ""): Promise<EstadoPuenteLo
     tokenMemoria = json.token;
     return {
       conectado: true,
+      autoEvaluador: Boolean(json.autoEvaluador),
       destinoBase: json.destinoBase ?? "roadmap-practica/entregas",
       archivosCodigo: Array.isArray(json.archivosCodigo) ? json.archivosCodigo : [],
     };
@@ -92,7 +95,8 @@ export async function enviarEntregaAlEditor(payload: {
   markdown: string;
   datos?: Record<string, unknown>;
   audios?: AudioEntregaLocal[];
-}): Promise<{ ok: boolean; carpeta?: string; guardados?: string[] }> {
+  evaluarAhora?: boolean;
+}): Promise<{ ok: boolean; evaluando?: boolean; carpeta?: string; guardados?: string[] }> {
   if (!esEntornoLoopback()) return { ok: false };
   if (!tokenMemoria) {
     const est = await consultarPuenteLocal(payload.claseId);
@@ -123,11 +127,13 @@ export async function enviarEntregaAlEditor(payload: {
     if (!resp.ok) return { ok: false };
     const json = (await resp.json()) as {
       ok?: boolean;
+      evaluando?: boolean;
       carpeta?: string;
       guardados?: string[];
     };
     return {
       ok: Boolean(json.ok),
+      evaluando: Boolean(json.evaluando),
       carpeta: json.carpeta,
       guardados: json.guardados,
     };
@@ -136,10 +142,11 @@ export async function enviarEntregaAlEditor(payload: {
   }
 }
 
-export async function consultarEvaluacionLocal(
-  claseId: string,
-): Promise<EvaluacionEntrevistador | null> {
-  if (!esEntornoLoopback() || !claseId) return null;
+export async function consultarEstadoEvaluacionLocal(claseId: string): Promise<{
+  evaluando: boolean;
+  evaluacion: EvaluacionEntrevistador | null;
+}> {
+  if (!esEntornoLoopback() || !claseId) return { evaluando: false, evaluacion: null };
   try {
     const resp = await fetch(
       `/roadmap-dev/__puente-local/evaluacion/?claseId=${encodeURIComponent(claseId)}`,
@@ -149,14 +156,24 @@ export async function consultarEvaluacionLocal(
         cache: "no-store",
       },
     );
-    if (!resp.ok) return null;
+    if (!resp.ok) return { evaluando: false, evaluacion: null };
     const json = (await resp.json()) as {
       disponible?: boolean;
+      evaluando?: boolean;
       evaluacion?: EvaluacionEntrevistador;
     };
-    if (!json.disponible || !json.evaluacion) return null;
-    return json.evaluacion;
+    return {
+      evaluando: Boolean(json.evaluando),
+      evaluacion: json.disponible && json.evaluacion ? json.evaluacion : null,
+    };
   } catch {
-    return null;
+    return { evaluando: false, evaluacion: null };
   }
+}
+
+export async function consultarEvaluacionLocal(
+  claseId: string,
+): Promise<EvaluacionEntrevistador | null> {
+  const r = await consultarEstadoEvaluacionLocal(claseId);
+  return r.evaluacion;
 }

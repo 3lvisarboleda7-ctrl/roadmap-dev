@@ -161,7 +161,7 @@ const payload = JSON.stringify({
         Ver dictamen en esta página
       </button>
       <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-send-editor hidden>
-        Enviar directo al editor (sin copiar)
+        Evaluar mis audios en esta página
       </button>
       <button type="button" class="rd-sim-btn" data-sim-copy-all>
         Copiar texto (modo celular)
@@ -192,7 +192,7 @@ const payload = JSON.stringify({
   import {
     type AudioEntregaLocal,
     blobABase64,
-    consultarEvaluacionLocal,
+    consultarEstadoEvaluacionLocal,
     consultarPuenteLocal,
     enviarEntregaAlEditor,
   } from "../scripts/puenteLocal";
@@ -355,6 +355,7 @@ const payload = JSON.stringify({
 
     let puenteActivo = false;
     let debounceSync: number | undefined;
+    let pollEvalTimer: number | undefined;
 
     let idxActual = -1;
     const visitadas = new Set<number>();
@@ -724,7 +725,7 @@ const payload = JSON.stringify({
                 : "Audio guardado en este dispositivo + transcripción lista";
               persistirPreguntaActual();
               if (puenteActivo) {
-                void sincronizarConEditor(true);
+                void sincronizarConEditor(true, true);
               }
             }
           }
@@ -792,7 +793,33 @@ const payload = JSON.stringify({
       ].join("\n");
     }
 
-    async function sincronizarConEditor(silencioso = false) {
+    function iniciarPollingEvaluacion() {
+      window.clearInterval(pollEvalTimer);
+      evalBox.hidden = false;
+      evalKicker.textContent = "El entrevistador está escuchando tu audio y evaluando…";
+      btnSendEditor.textContent = "Evaluando audio en segundo plano…";
+
+      let intentos = 0;
+      pollEvalTimer = window.setInterval(async () => {
+        intentos++;
+        if (!cfg) return;
+        const est = await consultarEstadoEvaluacionLocal(cfg.proyectoId);
+        if (est.evaluacion) {
+          pintarDictamen(est.evaluacion, est.evaluando);
+        }
+        if (!est.evaluando || intentos >= 36) {
+          window.clearInterval(pollEvalTimer);
+          pollEvalTimer = undefined;
+          btnSendEditor.textContent = "Evaluar mis audios en esta página";
+          if (est.evaluacion) {
+            sonarEfecto("celebrar");
+            evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }, 2500);
+    }
+
+    async function sincronizarConEditor(silencioso = false, pedirEvaluacion = false) {
       if (!cfg || !puenteActivo) return;
       if (idxActual >= 0) persistirPreguntaActual();
       const guardadas = leerRespuestasSimulador(cfg.proyectoId);
@@ -801,7 +828,7 @@ const payload = JSON.stringify({
           sonarEfecto("repasar");
           btnSendEditor.textContent = "Graba una repregunta primero";
           window.setTimeout(() => {
-            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+            btnSendEditor.textContent = "Evaluar mis audios en esta página";
           }, 2200);
         }
         return;
@@ -830,25 +857,29 @@ const payload = JSON.stringify({
           respuestas: guardadas,
         },
         audios,
+        evaluarAhora: pedirEvaluacion,
       });
 
       if (res.ok) {
-        bridgePill.textContent = `Sincronizado en ${res.carpeta} (${audios.length} audio(s))`;
+        bridgePill.textContent = res.evaluando
+          ? `Evaluando ${audios.length} audio(s) con el entrevistador…`
+          : `Sincronizado en ${res.carpeta} (${audios.length} audio(s))`;
         if (idxActual >= 0) {
-          transStatus.textContent = "Guardado automáticamente en tu editor (sin copiar/pegar)";
+          transStatus.textContent = res.evaluando
+            ? "Audio enviado · el entrevistador lo está escuchando…"
+            : "Guardado automáticamente en tu editor";
         }
-        if (!silencioso) {
+        if (res.evaluando) {
+          iniciarPollingEvaluacion();
+        } else if (!silencioso) {
           sonarEfecto("check");
-          btnSendEditor.textContent = '¡Enviado! Escríbeme en el chat: "Evalúame"';
-          window.setTimeout(() => {
-            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
-          }, 3200);
+          await cargarDictamenEntrevistador(true);
         }
       } else if (!silencioso) {
         sonarEfecto("repasar");
-        btnSendEditor.textContent = "Recarga la página (F5) para reconectar con el servidor";
+        btnSendEditor.textContent = "Recarga la página (F5) para reconectar";
         window.setTimeout(() => {
-          btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+          btnSendEditor.textContent = "Evaluar mis audios en esta página";
         }, 3200);
       }
     }
@@ -867,7 +898,7 @@ const payload = JSON.stringify({
     });
 
     btnSendEditor.addEventListener("click", () => {
-      void sincronizarConEditor(false);
+      void sincronizarConEditor(false, true);
     });
 
     btnCopyAll.addEventListener("click", async () => {
@@ -899,24 +930,16 @@ const payload = JSON.stringify({
       }
     });
 
-    async function cargarDictamenEntrevistador(accionUsuario = false) {
-      if (!cfg || !puenteActivo) return;
-      const ev = await consultarEvaluacionLocal(cfg.proyectoId);
-      if (!ev) {
-        if (accionUsuario) {
-          sonarEfecto("repasar");
-          btnCheckEval.textContent = 'Aún sin evaluar · escríbeme "Evalúame" en el chat';
-          window.setTimeout(() => {
-            btnCheckEval.textContent = "Ver dictamen en esta página";
-          }, 2800);
-        }
-        return;
-      }
-
+    function pintarDictamen(
+      ev: NonNullable<Awaited<ReturnType<typeof consultarEstadoEvaluacionLocal>>["evaluacion"]>,
+      enCurso = false,
+    ) {
       evalBox.hidden = false;
-      evalKicker.textContent = ev.esPrueba
-        ? "Dictamen del entrevistador (práctica previa al 19 dic)"
-        : "Dictamen oficial del entrevistador";
+      evalKicker.textContent = enCurso
+        ? "Evaluando nueva grabación en segundo plano…"
+        : ev.esPrueba
+          ? "Dictamen del entrevistador (práctica previa al 19 dic)"
+          : "Dictamen oficial del entrevistador";
       evalDate.textContent = `Evaluado: ${ev.evaluadoEn}`;
       evalResumen.textContent = ev.resumenGeneral;
       evalItems.innerHTML = "";
@@ -953,10 +976,26 @@ const payload = JSON.stringify({
         card.append(top, pOk, pFix);
         evalItems.appendChild(card);
       });
+    }
+
+    async function cargarDictamenEntrevistador(accionUsuario = false) {
+      if (!cfg || !puenteActivo) return;
+      const est = await consultarEstadoEvaluacionLocal(cfg.proyectoId);
+      if (est.evaluando) {
+        iniciarPollingEvaluacion();
+      }
+      if (!est.evaluacion) {
+        if (accionUsuario && !est.evaluando) {
+          void sincronizarConEditor(false, true);
+        }
+        return;
+      }
+
+      pintarDictamen(est.evaluacion, est.evaluando);
 
       if (accionUsuario) {
         sonarEfecto("pop");
-        btnCheckEval.textContent = `Dictamen actualizado (${ev.items.length} evaluada(s)) ↓`;
+        btnCheckEval.textContent = `Dictamen actualizado (${est.evaluacion.items.length} evaluada(s)) ↓`;
         evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
         window.setTimeout(() => {
           btnCheckEval.textContent = "Actualizar dictamen en esta página";

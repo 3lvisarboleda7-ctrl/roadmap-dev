@@ -15,17 +15,146 @@ const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB máx. (texto + audios cortos .
 /**
  * Integración Astro exclusiva de desarrollo (`astro:server:setup` en `astro dev`).
  * - NO se incluye jamás en el build estático (`dist/` / GitHub Pages).
- * - Se monta al inicio de la pila de middlewares para responder antes del validador
- *   de `trailingSlash: "always"` de Astro y del recorte de `base` de Vite.
  * - Conecta la pestaña local del navegador con `../roadmap-practica/entregas/<claseId>/`
- *   para que Elvis nunca tenga que copiar ni pegar transcripciones, tiempos ni audios.
+ *   y dispara automáticamente un agente evaluador en segundo plano mediante el servicio local
+ *   oficial `ConversationService` de Antigravity cuando Elvis graba un audio o envía su código,
+ *   archivando el hilo auxiliar al terminar para no ensuciar su barra lateral.
  */
 export function puenteEntregaLocal() {
   const tokenSesion = crypto.randomBytes(32).toString("hex");
   const bufTokenSesion = Buffer.from(tokenSesion, "utf8");
 
-  const practicaRoot = path.resolve(process.cwd(), "../roadmap-practica");
+  const roadmapRoot = process.cwd();
+  const practicaRoot = path.resolve(roadmapRoot, "../roadmap-practica");
   const entregasRoot = path.resolve(practicaRoot, "entregas");
+
+  /** Seguimiento en RAM de evaluaciones activas por claseId: { convId, reevaluarAlTerminar } */
+  const evaluacionesActivas = new Map();
+
+  function tieneMotorAntigravity() {
+    return Boolean(process.env.ANTIGRAVITY_LS_ADDRESS && process.env.ANTIGRAVITY_CSRF_TOKEN);
+  }
+
+  async function llamarConversationService(metodo, payload) {
+    const addr = process.env.ANTIGRAVITY_LS_ADDRESS;
+    const csrf = process.env.ANTIGRAVITY_CSRF_TOKEN;
+    if (!addr || !csrf) return null;
+
+    const resp = await fetch(`http://${addr}/product.v1.ConversationService/${metodo}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Connect-Protocol-Version": "1",
+        "x-antigravity-csrf-token": csrf,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) return null;
+    return resp.json();
+  }
+
+  function construirPromptEvaluador(claseId) {
+    const dirEntrega = path.join(entregasRoot, claseId);
+    const dirCodigo = path.join(practicaRoot, claseId);
+    const rutaEval = path.join(dirEntrega, "evaluacion.json");
+
+    return [
+      `Actúa como entrevistador técnico senior estricto evaluando la entrega local de Elvis para "${claseId}".`,
+      `Reglas estrictas:`,
+      `1. Lee "${path.join(dirEntrega, "entrega.json")}" y "${path.join(dirEntrega, "entrega.md")}".`,
+      `2. Si existen archivos de audio en "${path.join(dirEntrega, "audios")}" (por ejemplo repregunta-1.webm, repregunta-2.webm, etc.), ESCÚCHALOS TODOS con read_file para evaluar lo que Elvis dijo realmente con su voz (no confíes ciegamente en errores del dictado automático; detecta titubeos, unidades equivocadas como bits vs dimensiones o caracteres vs tokens, y trade-offs omitidos).`,
+      `3. Si existe código en "${dirCodigo}" (por ejemplo ejercicios.js y ejercicios.test.js), léelo y ejecuta "node --test" en esa carpeta, probando mentalmente casos borde adicionales. NUNCA escribas código de solución completo para ejercicios que Elvis aún no haya intentado.`,
+      `4. Si ya existe "${rutaEval}", léelo para conservar/actualizar los ítems previos y agregar cualquier nueva repregunta o ejercicio recién grabado.`,
+      `5. Escribe ÚNICAMENTE el archivo JSON válido en "${rutaEval}" (con Overwrite=true) usando exactamente esta estructura:`,
+      `{`,
+      `  "claseId": "${claseId}",`,
+      `  "esPrueba": true,`,
+      `  "evaluadoEn": "YYYY-MM-DD HH:mm (audios/código revisados)",`,
+      `  "resumenGeneral": "Síntesis directa de 1-2 frases como entrevistador.",`,
+      `  "items": [`,
+      `    {`,
+      `      "indice": 0,`,
+      `      "titulo": "Nombre de la repregunta o ejercicio (con duración si es audio)",`,
+      `      "puntaje": 0,`,
+      `      "maximo": 2,`,
+      `      "aciertos": "Qué respondió o programó bien y con qué claridad.",`,
+      `      "porMejorar": "Qué faltó, qué unidad o caso borde falló y cómo subir a 2/2 (sin regalar código de solución)."`,
+      `    }`,
+      `  ]`,
+      `}`,
+      `6. PROHIBIDO editar archivos dentro de "${roadmapRoot}" ni ejecutar comandos git. Termina inmediatamente después de guardar "${rutaEval}".`,
+    ].join("\n");
+  }
+
+  async function lanzarEvaluacionAutomatica(claseId) {
+    if (!tieneMotorAntigravity() || !CLASE_ID_REGEX.test(claseId)) {
+      return { lanzado: false, motivo: "sin-motor" };
+    }
+
+    const actual = evaluacionesActivas.get(claseId);
+    if (actual) {
+      const estado = await verificarEstadoEvaluacion(claseId);
+      if (estado.evaluando) {
+        actual.reevaluarAlTerminar = true;
+        return { lanzado: true, enCola: true };
+      }
+    }
+
+    const reqBody = {
+      title: `Evaluador · ${claseId}`,
+      model: "flash",
+      tags: ["evaluador-roadmap", claseId],
+      prompt: [{ text: construirPromptEvaluador(claseId) }],
+    };
+    if (process.env.ANTIGRAVITY_PROJECT_ID) {
+      reqBody.projectId = process.env.ANTIGRAVITY_PROJECT_ID;
+    }
+
+    try {
+      const creado = await llamarConversationService("CreateConversation", reqBody);
+      const convId = creado?.conversation?.id;
+      if (!convId) return { lanzado: false };
+      evaluacionesActivas.set(claseId, {
+        convId,
+        iniciadoMs: Date.now(),
+        reevaluarAlTerminar: false,
+      });
+      return { lanzado: true, enCola: false };
+    } catch {
+      return { lanzado: false };
+    }
+  }
+
+  async function verificarEstadoEvaluacion(claseId) {
+    const reg = evaluacionesActivas.get(claseId);
+    if (!reg) return { evaluando: false };
+
+    try {
+      const conv = await llamarConversationService("GetConversation", {
+        conversationId: reg.convId,
+      });
+      const runState = conv?.state?.runState ?? "";
+      if (runState === "RUN_STATE_RUNNING") {
+        return { evaluando: true };
+      }
+
+      // Terminó: archivar conversación auxiliar para mantener limpia la barra lateral de Elvis
+      evaluacionesActivas.delete(claseId);
+      void llamarConversationService("UpdateConversation", {
+        conversationId: reg.convId,
+        annotations: { archived: true },
+      }).catch(() => {});
+
+      if (reg.reevaluarAlTerminar) {
+        void lanzarEvaluacionAutomatica(claseId);
+        return { evaluando: true };
+      }
+      return { evaluando: false };
+    } catch {
+      evaluacionesActivas.delete(claseId);
+      return { evaluando: false };
+    }
+  }
 
   function responderJson(res, status, data) {
     res.statusCode = status;
@@ -110,7 +239,6 @@ export function puenteEntregaLocal() {
   async function manejadorPuente(req, res, next) {
     const rawUrl = req.url ?? "";
     const urlObj = new URL(rawUrl, "http://localhost:4321");
-    // Normalizar tanto `/roadmap-dev/__puente-local/estado/` como `/__puente-local/estado`
     const rutaNorm = urlObj.pathname.replace(/^\/roadmap-dev(?=\/)/, "").replace(/\/+$/, "");
 
     if (!rutaNorm.startsWith("/__puente-local/")) {
@@ -143,6 +271,7 @@ export function puenteEntregaLocal() {
 
       responderJson(res, 200, {
         conectado: true,
+        autoEvaluador: tieneMotorAntigravity(),
         token: tokenSesion,
         destinoBase: "roadmap-practica/entregas",
         archivosCodigo,
@@ -159,22 +288,23 @@ export function puenteEntregaLocal() {
 
       const claseId = urlObj.searchParams.get("claseId") ?? "";
       if (!CLASE_ID_REGEX.test(claseId)) {
-        responderJson(res, 200, { disponible: false });
+        responderJson(res, 200, { disponible: false, evaluando: false });
         return;
       }
 
+      const { evaluando } = await verificarEstadoEvaluacion(claseId);
       const archivoEval = path.resolve(entregasRoot, claseId, "evaluacion.json");
       if (!archivoEval.startsWith(entregasRoot + path.sep)) {
-        responderJson(res, 403, { disponible: false });
+        responderJson(res, 403, { disponible: false, evaluando: false });
         return;
       }
 
       try {
         const raw = await fs.readFile(archivoEval, "utf8");
         const evaluacion = JSON.parse(raw);
-        responderJson(res, 200, { disponible: true, evaluacion });
+        responderJson(res, 200, { disponible: true, evaluando, evaluacion });
       } catch {
-        responderJson(res, 200, { disponible: false });
+        responderJson(res, 200, { disponible: false, evaluando });
       }
       return;
     }
@@ -250,8 +380,15 @@ export function puenteEntregaLocal() {
           }
         }
 
+        let evaluando = false;
+        if (body.evaluarAhora === true) {
+          const ev = await lanzarEvaluacionAutomatica(claseId);
+          evaluando = Boolean(ev.lanzado);
+        }
+
         responderJson(res, 200, {
           ok: true,
+          evaluando,
           carpeta: `roadmap-practica/entregas/${claseId}`,
           guardados,
         });
@@ -268,7 +405,6 @@ export function puenteEntregaLocal() {
     name: "roadmap-puente-entrega-local",
     hooks: {
       "astro:server:setup": ({ server }) => {
-        // Insertar al inicio de la pila para interceptar antes de la redirección trailingSlash de Astro
         server.middlewares.stack.unshift({ route: "", handle: manejadorPuente });
       },
     },
