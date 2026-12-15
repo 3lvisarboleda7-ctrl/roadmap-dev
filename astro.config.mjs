@@ -5,7 +5,7 @@ import mermaid from "astro-mermaid";
 import starlightLinksValidator from "starlight-links-validator";
 import { AstroPWAIntegration } from "@vite-pwa/astro";
 import tailwindcss from "@tailwindcss/vite";
-import { puenteEntregaLocal } from "./scripts/puente-entrega-local.mjs";
+import { PUERTO_DEV, puenteEntregaLocal } from "./scripts/puente-entrega-local.mjs";
 
 // Usuario de GitHub configurado para GitHub Pages y enlaces de edición.
 const GITHUB_USER = "3lvisarboleda7-ctrl";
@@ -13,14 +13,61 @@ const GITHUB_USER = "3lvisarboleda7-ctrl";
 const REPO = "roadmap-dev";
 const BASE = `/${REPO}/`;
 
+// Fragmentos de Mermaid que el curso no usa (ver comentario en AstroPWAIntegration).
+const DIAGRAMAS_NO_USADOS = [
+  "abnfDiagram",
+  "architecture",
+  "blockDiagram",
+  "bpmnIcons",
+  "c4Diagram",
+  "classDiagram",
+  "cynefin",
+  "ebnfDiagram",
+  "erDiagram",
+  "eventmodeling",
+  "ganttDiagram",
+  "gitGraph",
+  "info",
+  "ishikawaDiagram",
+  "journeyDiagram",
+  "kanban",
+  "mindmap",
+  "packet",
+  "pegDiagram",
+  "pie",
+  "quadrantDiagram",
+  "radar",
+  "railroad",
+  "requirementDiagram",
+  "sankeyDiagram",
+  "sequenceDiagram",
+  "stateDiagram",
+  "swimlanes",
+  "treemap",
+  "treeView",
+  "usecaseDiagram",
+  "vennDiagram",
+  "wardley",
+  "xychartDiagram",
+];
+const PRECACHE_EXCLUIDOS = [
+  ...DIAGRAMAS_NO_USADOS.map((n) => `_astro/${n}*.js`),
+  "_astro/elk-*.js",
+  "_astro/cytoscape*.js",
+  "_astro/cose-bilkent*.js",
+  "_astro/katex*.js",
+];
+
 export default defineConfig({
   site: `https://${GITHUB_USER}.github.io`,
   base: `/${REPO}`,
   trailingSlash: "always",
   // Blindaje en desarrollo local: escuchar solo en loopback (localhost / 127.0.0.1 / ::1), nunca exponer el puerto 4321 a otras máquinas de la red Wi-Fi.
+  // El puerto es fijo: el puente valida Host y Origin contra él, así que si 4321 está ocupado
+  // es mejor fallar con un error claro que arrancar en 4322 con el puente desconectado.
   server: {
     host: "localhost",
-    port: 4321,
+    port: PUERTO_DEV,
   },
   integrations: [
     puenteEntregaLocal(),
@@ -53,20 +100,13 @@ export default defineConfig({
       components: {
         Footer: "./src/components/FooterConMascota.astro",
       },
-      customCss: ["./src/styles/global.css"],
+      // Fuentes servidas desde el propio sitio: privacidad (sin Google) y offline desde la 1.ª visita.
+      customCss: [
+        "@fontsource-variable/inter",
+        "@fontsource-variable/jetbrains-mono",
+        "./src/styles/global.css",
+      ],
       head: [
-        { tag: "link", attrs: { rel: "preconnect", href: "https://fonts.googleapis.com" } },
-        {
-          tag: "link",
-          attrs: { rel: "preconnect", href: "https://fonts.gstatic.com", crossorigin: "" },
-        },
-        {
-          tag: "link",
-          attrs: {
-            rel: "stylesheet",
-            href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap",
-          },
-        },
         { tag: "link", attrs: { rel: "manifest", href: `${BASE}manifest.webmanifest` } },
         { tag: "meta", attrs: { name: "theme-color", content: "#4f46e5" } },
         { tag: "meta", attrs: { name: "referrer", content: "strict-origin-when-cross-origin" } },
@@ -151,30 +191,40 @@ export default defineConfig({
           },
         ],
       },
-      // Guarda todas las páginas, estilos y scripts para leer sin internet (Mermaid pesa unos 2 MB).
+      // Guarda páginas, estilos, scripts y fuentes para leer sin internet.
       maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       generateSW: {
         // @vite-pwa/astro ya incluye manifest.webmanifest y manifest.icons automáticamente
         globPatterns: ["**/*.{html,js,css,svg,png,webp,ico,txt,woff2,json}"],
-        globIgnores: ["icons/icon-*.png"],
+        globIgnores: [
+          "icons/icon-*.png",
+          // Visor de arquitectura (~840 KB): se consulta en la PC, no hace falta en el celular.
+          "arquitectura.html",
+          // El curso solo usa diagramas Mermaid `flowchart` y `timeline`: no precargar el resto
+          // de tipos ni sus motores de layout (elk, cytoscape) ni KaTeX. Si algún día se usan,
+          // la regla de runtimeCaching de abajo los guarda en la primera visita con internet.
+          ...PRECACHE_EXCLUIDOS,
+          // Fuentes: solo latín y latín extendido (español).
+          "_astro/*-cyrillic*.woff2",
+          "_astro/*-greek*.woff2",
+          "_astro/*-vietnamese*.woff2",
+        ],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: "StaleWhileRevalidate",
-            options: { cacheName: "google-fonts-stylesheets" },
-          },
-          {
-            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            // Regex (no función): workbox la copia literal dentro de sw.js, donde BASE no existe.
+            urlPattern: new RegExp(`${BASE.replace(/\//g, "\\/")}_astro\\/`),
             handler: "CacheFirst",
             options: {
-              cacheName: "google-fonts-webfonts",
-              expiration: { maxEntries: 16, maxAgeSeconds: 60 * 60 * 24 * 365 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheName: "roadmap-assets-bajo-demanda",
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 60 },
             },
           },
         ],
       },
     }),
   ],
-  vite: { plugins: [tailwindcss()] },
+  vite: {
+    plugins: [tailwindcss()],
+    server: { strictPort: true },
+  },
 });
