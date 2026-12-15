@@ -173,6 +173,7 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
   import type { ItemReporteEjercicio } from "./ReporteEntrega.astro";
   import {
     PREFIX,
+    aplicarDictamenEvaluador,
     fechaLocalISO,
     leerRespuestasSimulador,
     leerTiempoCrono,
@@ -466,6 +467,7 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
           window.clearInterval(pollRepTimer);
           pollRepTimer = undefined;
           sendLabel.textContent = "Enviar y evaluar en esta página";
+          if (est.error) evalTitle.textContent = est.error;
           if (est.evaluacion) {
             sonarEfecto("celebrar");
             evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -483,6 +485,13 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
         datos: {
           tituloClase: cfg.tituloClase,
           fecha: fechaLocalISO(),
+          // Ids para que el entrevistador devuelva `ejercicioId` en cada ítem de su dictamen.
+          ejercicios: cfg.ejercicios.map((ej) => ({
+            id: ej.id,
+            nombre: ej.nombre,
+            metaMinutos: ej.metaMinutos,
+            segundosUsados: leerTiempoCrono(ej.id) ?? 0,
+          })),
           orales: leerRespuestasSimulador(cfg.claseId),
         },
         evaluarAhora: true,
@@ -560,6 +569,17 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
         card.append(head, okP, fixP);
         evalList.appendChild(card);
       });
+
+      // Nota del entrevistador por ejercicio y cola de sábados (0 o 1), una vez por dictamen.
+      const agendados = aplicarDictamenEvaluador(cfg.claseId, ev.evaluadoEn, ev.items, {
+        clase: cfg.tituloClase,
+        href: window.location.pathname,
+      });
+      if (agendados > 0) {
+        const aviso = document.createElement("p");
+        aviso.textContent = `${agendados} ejercicio(s) con 0 o 1 entraron a tu cola de repasos de sábado.`;
+        evalList.appendChild(aviso);
+      }
     }
 
     btnCheckEval.addEventListener("click", () => {

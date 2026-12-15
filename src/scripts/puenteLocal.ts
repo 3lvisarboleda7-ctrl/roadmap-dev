@@ -20,6 +20,8 @@ export interface AudioEntregaLocal {
 
 export interface ItemEvaluacionEntrevistador {
   indice?: number;
+  /** Id del `<Cronometro>` / ejercicio evaluado, para la nota y la cola de sábados. */
+  ejercicioId?: string;
   titulo: string;
   puntaje: number;
   maximo: number;
@@ -77,6 +79,24 @@ export async function consultarPuenteLocal(claseId = ""): Promise<EstadoPuenteLo
   }
 }
 
+const MAX_BASE64_POR_TANDA = 9 * 1024 * 1024;
+
+/** Reparte los audios en tandas cuyo base64 sumado no pase de ~9 MB. Siempre devuelve al menos una tanda. */
+export function repartirAudios(audios: AudioEntregaLocal[]): AudioEntregaLocal[][] {
+  const tandas: AudioEntregaLocal[][] = [[]];
+  let tamActual = 0;
+  for (const a of audios) {
+    const tam = a.base64.length;
+    if (tandas[tandas.length - 1].length > 0 && tamActual + tam > MAX_BASE64_POR_TANDA) {
+      tandas.push([]);
+      tamActual = 0;
+    }
+    tandas[tandas.length - 1].push(a);
+    tamActual += tam;
+  }
+  return tandas;
+}
+
 export function blobABase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -104,7 +124,7 @@ export async function enviarEntregaAlEditor(payload: {
     if (!est.conectado || !tokenMemoria) return { ok: false };
   }
 
-  async function intentarPost(): Promise<Response> {
+  async function intentarPost(cuerpo: object): Promise<Response> {
     return fetch("/roadmap-dev/__puente-local/guardar/", {
       method: "POST",
       credentials: "same-origin",
@@ -112,19 +132,29 @@ export async function enviarEntregaAlEditor(payload: {
         "Content-Type": "application/json",
         "X-Roadmap-Bridge-Token": tokenMemoria ?? "",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(cuerpo),
     });
   }
 
-  try {
-    let resp = await intentarPost();
-    // Si el servidor local se reinició y rotó el token CSRF en RAM, renovarlo automáticamente y reintentar 1 vez
+  async function enviarConReintento(cuerpo: object): Promise<Response> {
+    let resp = await intentarPost(cuerpo);
+    // Si el servidor local se reinició y rotó el token CSRF en RAM, renovarlo y reintentar 1 vez
     if (resp.status === 403) {
       const nuevo = await consultarPuenteLocal(payload.claseId);
-      if (nuevo.conectado && tokenMemoria) {
-        resp = await intentarPost();
-      }
+      if (nuevo.conectado && tokenMemoria) resp = await intentarPost(cuerpo);
     }
+    return resp;
+  }
+
+  try {
+    // Los audios viajan en tandas de hasta ~9 MB (base64) para no superar el límite de 12 MB
+    // por petición del puente; solo la última tanda lleva el Markdown, los datos y la orden de evaluar.
+    const tandas = repartirAudios(payload.audios ?? []);
+    for (const tanda of tandas.slice(0, -1)) {
+      const r = await enviarConReintento({ claseId: payload.claseId, markdown: "", audios: tanda });
+      if (!r.ok) return { ok: false };
+    }
+    const resp = await enviarConReintento({ ...payload, audios: tandas[tandas.length - 1] });
     if (!resp.ok) return { ok: false };
     const json = (await resp.json()) as {
       ok?: boolean;
@@ -146,6 +176,8 @@ export async function enviarEntregaAlEditor(payload: {
 export async function consultarEstadoEvaluacionLocal(claseId: string): Promise<{
   evaluando: boolean;
   evaluacion: EvaluacionEntrevistador | null;
+  /** Motivo si el último dictamen del evaluador fue descartado por no cumplir el esquema. */
+  error?: string;
 }> {
   if (!esEntornoLoopback() || !claseId) return { evaluando: false, evaluacion: null };
   try {
@@ -162,10 +194,12 @@ export async function consultarEstadoEvaluacionLocal(claseId: string): Promise<{
       disponible?: boolean;
       evaluando?: boolean;
       evaluacion?: EvaluacionEntrevistador;
+      error?: string;
     };
     return {
       evaluando: Boolean(json.evaluando),
       evaluacion: json.disponible && json.evaluacion ? json.evaluacion : null,
+      error: typeof json.error === "string" ? json.error : undefined,
     };
   } catch {
     return { evaluando: false, evaluacion: null };
