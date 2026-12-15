@@ -725,7 +725,7 @@ const payload = JSON.stringify({
                 : "Audio guardado en este dispositivo + transcripción lista";
               persistirPreguntaActual();
               if (puenteActivo) {
-                void sincronizarConEditor(true, true);
+                void sincronizarConEditor(true, true, idxGrabado);
               }
             }
           }
@@ -807,19 +807,24 @@ const payload = JSON.stringify({
         if (est.evaluacion) {
           pintarDictamen(est.evaluacion, est.evaluando);
         }
-        if (!est.evaluando || intentos >= 36) {
+        if (!est.evaluando || intentos >= 75) {
           window.clearInterval(pollEvalTimer);
           pollEvalTimer = undefined;
           btnSendEditor.textContent = "Evaluar mis audios en esta página";
+          bridgePill.textContent = `Dictamen listo (${est.evaluacion?.items.length ?? 0} evaluada(s))`;
           if (est.evaluacion) {
             sonarEfecto("celebrar");
             evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
           }
         }
-      }, 2500);
+      }, 1200);
     }
 
-    async function sincronizarConEditor(silencioso = false, pedirEvaluacion = false) {
+    async function sincronizarConEditor(
+      silencioso = false,
+      pedirEvaluacion = false,
+      indiceUnico: number | null = null,
+    ) {
       if (!cfg || !puenteActivo) return;
       if (idxActual >= 0) persistirPreguntaActual();
       const guardadas = leerRespuestasSimulador(cfg.proyectoId);
@@ -834,8 +839,12 @@ const payload = JSON.stringify({
         return;
       }
 
+      // Si acabamos de grabar una pregunta puntual, subir únicamente ese audio nuevo para no re-codificar todos los anteriores
+      const objetivosAudio =
+        indiceUnico !== null ? guardadas.filter((g) => g.indice === indiceUnico) : guardadas;
+
       const audios: AudioEntregaLocal[] = [];
-      for (const g of guardadas) {
+      for (const g of objetivosAudio) {
         if (!g.tieneAudio) continue;
         const b = await leerAudioIDB(claveAudio(g.indice));
         if (b) {
@@ -858,6 +867,7 @@ const payload = JSON.stringify({
         },
         audios,
         evaluarAhora: pedirEvaluacion,
+        indiceEvaluar: indiceUnico ?? (idxActual >= 0 ? idxActual : null),
       });
 
       if (res.ok) {

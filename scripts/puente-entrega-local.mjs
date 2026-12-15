@@ -10,15 +10,16 @@ const ORIGINS_PERMITIDOS = new Set([
   "http://[::1]:4321",
 ]);
 const CLASE_ID_REGEX = /^[a-z0-9-]{2,40}$/;
-const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB máx. (texto + audios cortos .webm)
+const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB máx.
 
 /**
  * Integración Astro exclusiva de desarrollo (`astro:server:setup` en `astro dev`).
- * - NO se incluye jamás en el build estático (`dist/` / GitHub Pages).
- * - Conecta la pestaña local del navegador con `../roadmap-practica/entregas/<claseId>/`
- *   y dispara automáticamente un agente evaluador en segundo plano mediante el servicio local
- *   oficial `ConversationService` de Antigravity cuando Elvis graba un audio o envía su código,
- *   archivando el hilo auxiliar al terminar para no ensuciar su barra lateral.
+ * - Optimizada para evaluación incremental de baja latencia (~10s):
+ *   1) Pre-carga en Node (`1 ms`) `entrega.json` y `evaluacion.json` para ahorrar turnos del agente.
+ *   2) Si se grabó una sola repregunta nueva (`indiceEvaluar`), ordena escuchar ÚNICAMENTE ese
+ *      nuevo archivo `.webm` y fusionarlo con los ítems ya evaluados, sin re-escuchar audios viejos.
+ *   3) Detecta la escritura de `evaluacion.json` al instante por `mtimeMs > iniciadoMs` sin esperar
+ *      el cierre conversacional del hilo auxiliar, archivándolo luego en segundo plano.
  */
 export function puenteEntregaLocal() {
   const tokenSesion = crypto.randomBytes(32).toString("hex");
@@ -28,7 +29,7 @@ export function puenteEntregaLocal() {
   const practicaRoot = path.resolve(roadmapRoot, "../roadmap-practica");
   const entregasRoot = path.resolve(practicaRoot, "entregas");
 
-  /** Seguimiento en RAM de evaluaciones activas por claseId: { convId, reevaluarAlTerminar } */
+  /** Seguimiento en RAM por claseId: { convId, iniciadoMs, mtimePrevio, pendienteIndice } */
   const evaluacionesActivas = new Map();
 
   function tieneMotorAntigravity() {
@@ -53,42 +54,100 @@ export function puenteEntregaLocal() {
     return resp.json();
   }
 
-  function construirPromptEvaluador(claseId) {
+  async function leerJsonSeguro(ruta) {
+    try {
+      const txt = await fs.readFile(ruta, "utf8");
+      return JSON.parse(txt);
+    } catch {
+      return null;
+    }
+  }
+
+  async function obtenerMtime(ruta) {
+    try {
+      const st = await fs.stat(ruta);
+      return st.mtimeMs;
+    } catch {
+      return 0;
+    }
+  }
+
+  async function construirPromptRapido(claseId, indiceEvaluar) {
     const dirEntrega = path.join(entregasRoot, claseId);
     const dirCodigo = path.join(practicaRoot, claseId);
     const rutaEval = path.join(dirEntrega, "evaluacion.json");
+    const entregaObj = await leerJsonSeguro(path.join(dirEntrega, "entrega.json"));
+    const evalPrevia = await leerJsonSeguro(rutaEval);
 
+    const respuestas = Array.isArray(entregaObj?.datos?.respuestas)
+      ? entregaObj.datos.respuestas
+      : [];
+
+    // Modo ultrarrápido incremental: solo escuchar el audio recién grabado
+    if (typeof indiceEvaluar === "number" && indiceEvaluar >= 0) {
+      const respTarget = respuestas.find((r) => r.indice === indiceEvaluar);
+      if (respTarget) {
+        const num = indiceEvaluar + 1;
+        const rutaAudioUnico = path.join(dirEntrega, "audios", `repregunta-${num}.webm`);
+        const itemsPreviosSinEste = Array.isArray(evalPrevia?.items)
+          ? evalPrevia.items.filter((it) => it.indice !== indiceEvaluar)
+          : [];
+
+        return [
+          `MODO RÁPIDO (2 llamadas a herramientas en total, cero exploración extra):`,
+          `Evalúa como entrevistador técnico senior estricto ÚNICAMENTE la repregunta #${num} recién grabada por Elvis para "${claseId}".`,
+          `- Categoría: ${respTarget.categoria}`,
+          `- Pregunta: ${respTarget.enunciado}`,
+          `- Transcripción preliminar del navegador: ${JSON.stringify(respTarget.transcripcion || "")}`,
+          ``,
+          `PASO 1 (única lectura): Llama a read_file sobre "${rutaAudioUnico}" para escuchar su voz real (verifica términos técnicos, unidades exactas, métricas, trade-offs y fluidez). NO leas ningún otro archivo.`,
+          `PASO 2 (única escritura): Llama inmediatamente a write_file (Overwrite=true) sobre "${rutaEval}" conservando intactos estos ítems previos ya evaluados y agregando/ordenando por "indice" tu evaluación nueva (puntaje 0, 1 o 2 sobre maximo 2):`,
+          `Ítems previos a conservar sin cambios:`,
+          JSON.stringify(itemsPreviosSinEste),
+          ``,
+          `Formato exacto de "${rutaEval}":`,
+          `{"claseId":"${claseId}","esPrueba":true,"evaluadoEn":"YYYY-MM-DD HH:mm","resumenGeneral":"1-2 frases directas sobre el conjunto de ítems","items":[{"indice":${indiceEvaluar},"titulo":"${respTarget.categoria} (repregunta-${num}.webm · M:SS)","puntaje":1,"maximo":2,"aciertos":"...","porMejorar":"..."}]}`,
+          `PROHIBIDO editar "${roadmapRoot}" o correr git. Tras write_file responde únicamente "OK".`,
+        ].join("\n");
+      }
+    }
+
+    // Modo completo (para código con node --test o reevaluación total)
     return [
-      `Actúa como entrevistador técnico senior estricto evaluando la entrega local de Elvis para "${claseId}".`,
-      `Reglas estrictas:`,
-      `1. Lee "${path.join(dirEntrega, "entrega.json")}" y "${path.join(dirEntrega, "entrega.md")}".`,
-      `2. Si existen archivos de audio en "${path.join(dirEntrega, "audios")}" (por ejemplo repregunta-1.webm, repregunta-2.webm, etc.), ESCÚCHALOS TODOS con read_file para evaluar lo que Elvis dijo realmente con su voz (no confíes ciegamente en errores del dictado automático; detecta titubeos, unidades equivocadas como bits vs dimensiones o caracteres vs tokens, y trade-offs omitidos).`,
-      `3. Si existe código en "${dirCodigo}" (por ejemplo ejercicios.js y ejercicios.test.js), léelo y ejecuta "node --test" en esa carpeta, probando mentalmente casos borde adicionales. NUNCA escribas código de solución completo para ejercicios que Elvis aún no haya intentado.`,
-      `4. Si ya existe "${rutaEval}", léelo para conservar/actualizar los ítems previos y agregar cualquier nueva repregunta o ejercicio recién grabado.`,
-      `5. Escribe ÚNICAMENTE el archivo JSON válido en "${rutaEval}" (con Overwrite=true) usando exactamente esta estructura:`,
-      `{`,
-      `  "claseId": "${claseId}",`,
-      `  "esPrueba": true,`,
-      `  "evaluadoEn": "YYYY-MM-DD HH:mm (audios/código revisados)",`,
-      `  "resumenGeneral": "Síntesis directa de 1-2 frases como entrevistador.",`,
-      `  "items": [`,
-      `    {`,
-      `      "indice": 0,`,
-      `      "titulo": "Nombre de la repregunta o ejercicio (con duración si es audio)",`,
-      `      "puntaje": 0,`,
-      `      "maximo": 2,`,
-      `      "aciertos": "Qué respondió o programó bien y con qué claridad.",`,
-      `      "porMejorar": "Qué faltó, qué unidad o caso borde falló y cómo subir a 2/2 (sin regalar código de solución)."`,
-      `    }`,
-      `  ]`,
-      `}`,
-      `6. PROHIBIDO editar archivos dentro de "${roadmapRoot}" ni ejecutar comandos git. Termina inmediatamente después de guardar "${rutaEval}".`,
+      `MODO DIRECTO (mínimos pasos, sin exploración innecesaria):`,
+      `Evalúa como entrevistador técnico senior estricto la entrega "${claseId}" de Elvis.`,
+      `Datos ya cargados de entrega.json:`,
+      JSON.stringify(entregaObj ?? {}),
+      `Evaluación previa (si existe):`,
+      JSON.stringify(evalPrevia ?? null),
+      `1. Si hay audios nuevos en "${path.join(dirEntrega, "audios")}" que no estén en la evaluación previa, escúchalos con read_file.`,
+      `2. Si existe código en "${dirCodigo}" (ejercicios.js / ejercicios.test.js), léelo y ejecuta "node --test" en "${dirCodigo}". Jamás regales código de solución de ejercicios no intentados.`,
+      `3. Escribe "${rutaEval}" (Overwrite=true) con {"claseId":"${claseId}","esPrueba":true,"evaluadoEn":"YYYY-MM-DD HH:mm","resumenGeneral":"...","items":[{"indice":0,"titulo":"...","puntaje":0,"maximo":2,"aciertos":"...","porMejorar":"..."}]}.`,
+      `PROHIBIDO editar "${roadmapRoot}" o correr git. Tras write_file responde únicamente "OK".`,
     ].join("\n");
   }
 
-  async function lanzarEvaluacionAutomatica(claseId) {
+  function archivarEnSegundoPlano(convId) {
+    setTimeout(async () => {
+      for (let i = 0; i < 12; i++) {
+        const conv = await llamarConversationService("GetConversation", {
+          conversationId: convId,
+        }).catch(() => null);
+        if (!conv || conv?.state?.runState !== "RUN_STATE_RUNNING") {
+          await llamarConversationService("UpdateConversation", {
+            conversationId: convId,
+            annotations: { archived: true },
+          }).catch(() => {});
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }, 1500);
+  }
+
+  async function lanzarEvaluacionAutomatica(claseId, indiceEvaluar = null) {
     if (!tieneMotorAntigravity() || !CLASE_ID_REGEX.test(claseId)) {
-      return { lanzado: false, motivo: "sin-motor" };
+      return { lanzado: false };
     }
 
     const actual = evaluacionesActivas.get(claseId);
@@ -96,15 +155,20 @@ export function puenteEntregaLocal() {
       const estado = await verificarEstadoEvaluacion(claseId);
       if (estado.evaluando) {
         actual.reevaluarAlTerminar = true;
+        actual.pendienteIndice = indiceEvaluar;
         return { lanzado: true, enCola: true };
       }
     }
 
+    const rutaEval = path.join(entregasRoot, claseId, "evaluacion.json");
+    const mtimePrevio = await obtenerMtime(rutaEval);
+    const promptTexto = await construirPromptRapido(claseId, indiceEvaluar);
+
     const reqBody = {
-      title: `Evaluador · ${claseId}`,
+      title: `Evaluador rápido · ${claseId}`,
       model: "flash",
       tags: ["evaluador-roadmap", claseId],
-      prompt: [{ text: construirPromptEvaluador(claseId) }],
+      prompt: [{ text: promptTexto }],
     };
     if (process.env.ANTIGRAVITY_PROJECT_ID) {
       reqBody.projectId = process.env.ANTIGRAVITY_PROJECT_ID;
@@ -117,7 +181,9 @@ export function puenteEntregaLocal() {
       evaluacionesActivas.set(claseId, {
         convId,
         iniciadoMs: Date.now(),
+        mtimePrevio,
         reevaluarAlTerminar: false,
+        pendienteIndice: null,
       });
       return { lanzado: true, enCola: false };
     } catch {
@@ -129,6 +195,20 @@ export function puenteEntregaLocal() {
     const reg = evaluacionesActivas.get(claseId);
     if (!reg) return { evaluando: false };
 
+    const rutaEval = path.join(entregasRoot, claseId, "evaluacion.json");
+    const mtimeActual = await obtenerMtime(rutaEval);
+
+    // Detección instantánea: apenas evaluacion.json se escribe en disco, liberamos la espera del navegador sin aguardar el cierre del turno LLM
+    if (mtimeActual > reg.mtimePrevio && mtimeActual >= reg.iniciadoMs - 500) {
+      evaluacionesActivas.delete(claseId);
+      archivarEnSegundoPlano(reg.convId);
+      if (reg.reevaluarAlTerminar) {
+        void lanzarEvaluacionAutomatica(claseId, reg.pendienteIndice);
+        return { evaluando: true };
+      }
+      return { evaluando: false };
+    }
+
     try {
       const conv = await llamarConversationService("GetConversation", {
         conversationId: reg.convId,
@@ -138,7 +218,6 @@ export function puenteEntregaLocal() {
         return { evaluando: true };
       }
 
-      // Terminó: archivar conversación auxiliar para mantener limpia la barra lateral de Elvis
       evaluacionesActivas.delete(claseId);
       void llamarConversationService("UpdateConversation", {
         conversationId: reg.convId,
@@ -146,7 +225,7 @@ export function puenteEntregaLocal() {
       }).catch(() => {});
 
       if (reg.reevaluarAlTerminar) {
-        void lanzarEvaluacionAutomatica(claseId);
+        void lanzarEvaluacionAutomatica(claseId, reg.pendienteIndice);
         return { evaluando: true };
       }
       return { evaluando: false };
@@ -166,9 +245,7 @@ export function puenteEntregaLocal() {
 
   function verificarPeticionLoopback(req, exigirPostHeaders = false) {
     const remoteIp = req.socket?.remoteAddress ?? "";
-    if (!LOOPBACK_IPS.has(remoteIp)) {
-      return "Socket no loopback bloqueado";
-    }
+    if (!LOOPBACK_IPS.has(remoteIp)) return "Socket no loopback bloqueado";
 
     const host = String(req.headers.host ?? "").toLowerCase();
     if (!HOSTS_PERMITIDOS.has(host)) {
@@ -182,14 +259,10 @@ export function puenteEntregaLocal() {
 
     if (exigirPostHeaders) {
       const origin = String(req.headers.origin ?? "").toLowerCase();
-      if (!ORIGINS_PERMITIDOS.has(origin)) {
-        return "Origin no autorizado";
-      }
+      if (!ORIGINS_PERMITIDOS.has(origin)) return "Origin no autorizado";
 
       const ct = String(req.headers["content-type"] ?? "").toLowerCase();
-      if (!ct.startsWith("application/json")) {
-        return "Content-Type inválido";
-      }
+      if (!ct.startsWith("application/json")) return "Content-Type inválido";
 
       const recibido = String(req.headers["x-roadmap-bridge-token"] ?? "");
       const bufRecibido = Buffer.from(recibido, "utf8");
@@ -382,7 +455,11 @@ export function puenteEntregaLocal() {
 
         let evaluando = false;
         if (body.evaluarAhora === true) {
-          const ev = await lanzarEvaluacionAutomatica(claseId);
+          const idx =
+            typeof body.indiceEvaluar === "number" && Number.isInteger(body.indiceEvaluar)
+              ? body.indiceEvaluar
+              : null;
+          const ev = await lanzarEvaluacionAutomatica(claseId, idx);
           evaluando = Boolean(ev.lanzado);
         }
 

@@ -96,6 +96,7 @@ export async function enviarEntregaAlEditor(payload: {
   datos?: Record<string, unknown>;
   audios?: AudioEntregaLocal[];
   evaluarAhora?: boolean;
+  indiceEvaluar?: number | null;
 }): Promise<{ ok: boolean; evaluando?: boolean; carpeta?: string; guardados?: string[] }> {
   if (!esEntornoLoopback()) return { ok: false };
   if (!tokenMemoria) {
