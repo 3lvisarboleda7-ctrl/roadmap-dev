@@ -215,8 +215,8 @@ const payloadClases = JSON.stringify(clases);
         for (let i = 0; i < total; i++) {
           if (localStorage.getItem(`${PREFIX}check:${c.id}:${i}`) === "1") hechos++;
         }
-        const valAprob = localStorage.getItem(`${PREFIX}aprobada:${c.id}`);
-        const estaAprobada = valAprob === "1" || (valAprob === null && c.estadoRepo === "Aprobada");
+        // Cero autocalificación: solo la corrección oficial aprueba.
+        const estaAprobada = c.estadoRepo === "Aprobada";
 
         const efectivos = estaAprobada ? total : hechos;
         pasosHechos += efectivos;

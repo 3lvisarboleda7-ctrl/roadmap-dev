@@ -6,6 +6,21 @@
  * - Todas las claves usan el prefijo "roadmap-dev:" para viajar en el respaldo Exportar/Importar JSON.
  */
 
+import { CLASES } from "../data/clases.ts";
+import {
+  avanzarRepaso,
+  calcularRacha,
+  calcularSabadoEtapa,
+  esItemRepasoValido,
+  fechaLocalISO,
+  nuevoRepaso,
+  sanitizarRutaInterna,
+  type ItemRepasoSabado,
+} from "./logica.ts";
+
+export { calcularSabadoEtapa, fechaLocalISO, sanitizarRutaInterna };
+export type { ItemRepasoSabado };
+
 export const PREFIX = "roadmap-dev:";
 export const FECHA_INICIO_OFICIAL = "2026-12-19";
 const KEY_BONOS = `${PREFIX}bonos-xp`;
@@ -42,18 +57,6 @@ export interface RachaInfo {
   semana: DiaSemana[];
 }
 
-export interface ItemRepasoSabado {
-  id: string;
-  titulo: string;
-  clase: string;
-  href: string;
-  etapa: 1 | 2 | 3;
-  proximoSabado: string;
-  dominado: boolean;
-  ultimoResultado?: "pendiente" | "ok" | "fallo";
-  actualizadoEn: string;
-}
-
 const KEY_REPASOS_SABADO = `${PREFIX}repasos-sabado`;
 
 const NIVELES: Array<{ min: number; titulo: string }> = [
@@ -65,15 +68,11 @@ const NIVELES: Array<{ min: number; titulo: string }> = [
   { min: 1100, titulo: "Listo para Pizarra" },
 ];
 
-/** Fecha local YYYY-MM-DD (respeta zona horaria local del dispositivo). */
-export function fechaLocalISO(d = new Date()): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-/** Limpia claves heredadas no reversibles de versiones previas para evitar rachas fantasma. */
+/**
+ * Limpia claves heredadas de versiones previas:
+ * - claves no reversibles que dejaban rachas fantasma;
+ * - `aprobada:` marcadas a mano: la aprobación ahora solo sale del registro oficial (`src/data/clases.ts`).
+ */
 function limpiarClavesHeredadas(): void {
   if (typeof localStorage === "undefined") return;
   const borrar: string[] = [];
@@ -83,7 +82,9 @@ function limpiarClavesHeredadas(): void {
     if (
       k === `${PREFIX}dias-activos` ||
       k === `${PREFIX}xp-bonus` ||
-      k.startsWith(`${PREFIX}pasos:`)
+      k.startsWith(`${PREFIX}pasos:`) ||
+      k.startsWith(`${PREFIX}aprobada:`) ||
+      k.startsWith(`${PREFIX}fecha:aprobada:`)
     ) {
       borrar.push(k);
     }
@@ -154,7 +155,7 @@ export function registrarBonoEntrenamiento(xpBonus: number): void {
   emitirCambio("bono");
 }
 
-/** Borra todo el progreso local de prueba (casillas, aprobadas, bonos y pistas desbloqueadas). */
+/** Borra todo el progreso local de prueba (casillas, bonos y pistas desbloqueadas). Las aprobaciones oficiales no se tocan. */
 export function reiniciarProgresoLocal(): void {
   const conservar = new Set([KEY_MUTE, `${PREFIX}mascota-dormida`]);
   const borrar: string[] = [];
@@ -186,7 +187,6 @@ function recolectarActividadReal(hoyIso: string): {
   conteoPorFecha: Record<string, number>;
 } {
   let checks = 0;
-  let aprobadas = 0;
   let predicciones = 0;
   let bitacorasAws = 0;
   let pasosHoy = 0;
@@ -206,11 +206,6 @@ function recolectarActividadReal(hoyIso: string): {
       const rel = k.slice(PREFIX.length);
       const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
       sumarFecha(fecha);
-    } else if (k.startsWith(`${PREFIX}aprobada:`) && localStorage.getItem(k) === "1") {
-      aprobadas++;
-      const rel = k.slice(PREFIX.length);
-      const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
-      sumarFecha(fecha);
     } else if (k.startsWith(`${PREFIX}pred:`) && localStorage.getItem(k) === "1") {
       predicciones++;
       const rel = k.slice(PREFIX.length);
@@ -222,6 +217,14 @@ function recolectarActividadReal(hoyIso: string): {
       const fecha = localStorage.getItem(`${PREFIX}fecha:${rel}`) ?? hoyIso;
       sumarFecha(fecha);
     }
+  }
+
+  // Clases aprobadas: solo las que registra la corrección oficial (cero autocalificación).
+  let aprobadas = 0;
+  for (const c of CLASES) {
+    if (c.estadoRepo !== "Aprobada") continue;
+    aprobadas++;
+    if (c.fechaAprobacion && c.fechaAprobacion <= hoyIso) sumarFecha(c.fechaAprobacion);
   }
 
   const bonos = leerBonos();
@@ -311,42 +314,13 @@ export function obtenerNivel(): NivelInfo {
   };
 }
 
-function diferenciaDias(isoA: string, isoB: string): number {
-  const a = new Date(`${isoA}T00:00:00`);
-  const b = new Date(`${isoB}T00:00:00`);
-  return Math.round((b.getTime() - a.getTime()) / 86400000);
-}
-
 export function obtenerRacha(): RachaInfo {
   const ahora = new Date();
   const hoy = fechaLocalISO(ahora);
-  const ayerDate = new Date(ahora);
-  ayerDate.setDate(ahora.getDate() - 1);
-  const ayer = fechaLocalISO(ayerDate);
 
   const { fechasActivas: dias, pasosHoy } = recolectarActividadReal(hoy);
   const setDias = new Set(dias);
-  const activoHoy = setDias.has(hoy);
-
-  let mejor = 0;
-  let corrida = 0;
-  for (let i = 0; i < dias.length; i++) {
-    if (i === 0 || diferenciaDias(dias[i - 1], dias[i]) === 1) {
-      corrida++;
-    } else {
-      corrida = 1;
-    }
-    if (corrida > mejor) mejor = corrida;
-  }
-
-  let actual = 0;
-  if (activoHoy || setDias.has(ayer)) {
-    const cursor = new Date(`${activoHoy ? hoy : ayer}T00:00:00`);
-    while (setDias.has(fechaLocalISO(cursor))) {
-      actual++;
-      cursor.setDate(cursor.getDate() - 1);
-    }
-  }
+  const { actual, mejor, activoHoy } = calcularRacha(dias, hoy);
 
   const letras = ["L", "M", "X", "J", "V", "S", "D"];
   const diaSemana = ahora.getDay();
@@ -520,33 +494,6 @@ export function lanzarConfetiPixelado(origen?: HTMLElement | null): void {
   window.setTimeout(() => contenedor.remove(), 1000);
 }
 
-/**
- * Calcula la fecha YYYY-MM-DD del sábado correspondiente según la regla de CLAUDE.md:
- * - semanasSabado = 1: primer sábado estrictamente posterior a `desdeIso` (si hoy es sábado, +7 días).
- * - semanasSabado = 3: tres sábados después (+21 días si `desdeIso` es sábado).
- */
-export function calcularSabadoEtapa(desdeIso = fechaLocalISO(), semanasSabado: 1 | 3 = 1): string {
-  const base = new Date(`${desdeIso}T00:00:00`);
-  const dia = base.getDay();
-  const deltaPrimerSabado = dia === 6 ? 7 : 6 - dia;
-  const resultado = new Date(base);
-  resultado.setDate(base.getDate() + deltaPrimerSabado + (semanasSabado - 1) * 7);
-  return fechaLocalISO(resultado);
-}
-
-/**
- * Garantiza que cualquier ruta restaurada desde localStorage o un respaldo JSON
- * sea exclusivamente una ruta interna relativa del sitio (bloquea javascript:, data: o redirecciones externas).
- */
-export function sanitizarRutaInterna(href: unknown): string {
-  if (typeof href !== "string") return "/roadmap-dev/";
-  const limpio = href.trim();
-  if (limpio.startsWith("/") && !limpio.startsWith("//") && !/[\u0000-\u001F]/.test(limpio)) {
-    return limpio;
-  }
-  return "/roadmap-dev/";
-}
-
 export function obtenerRepasosSabado(): ItemRepasoSabado[] {
   if (typeof localStorage === "undefined") return [];
   try {
@@ -554,20 +501,10 @@ export function obtenerRepasosSabado(): ItemRepasoSabado[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr
-      .filter(
-        (it): it is ItemRepasoSabado =>
-          it &&
-          typeof it === "object" &&
-          typeof it.id === "string" &&
-          typeof it.titulo === "string" &&
-          (it.etapa === 1 || it.etapa === 2 || it.etapa === 3) &&
-          typeof it.proximoSabado === "string",
-      )
-      .map((it) => ({
-        ...it,
-        href: sanitizarRutaInterna(it.href),
-      }));
+    return arr.filter(esItemRepasoValido).map((it) => ({
+      ...it,
+      href: sanitizarRutaInterna(it.href),
+    }));
   } catch {
     return [];
   }
@@ -590,35 +527,11 @@ export function agendarRepasoSabado(datos: {
   href: string;
 }): ItemRepasoSabado {
   const hoy = fechaLocalISO();
-  const proximo = calcularSabadoEtapa(hoy, 1);
   const lista = obtenerRepasosSabado();
-  const existente = lista.find((x) => x.id === datos.id);
-
-  if (existente) {
-    existente.titulo = datos.titulo;
-    existente.clase = datos.clase;
-    existente.href = sanitizarRutaInterna(datos.href);
-    existente.etapa = 1;
-    existente.proximoSabado = proximo;
-    existente.dominado = false;
-    existente.ultimoResultado = "pendiente";
-    existente.actualizadoEn = hoy;
-    guardarListaRepasos(lista);
-    return existente;
-  }
-
-  const nuevo: ItemRepasoSabado = {
-    id: datos.id,
-    titulo: datos.titulo,
-    clase: datos.clase,
-    href: sanitizarRutaInterna(datos.href),
-    etapa: 1,
-    proximoSabado: proximo,
-    dominado: false,
-    ultimoResultado: "pendiente",
-    actualizadoEn: hoy,
-  };
-  lista.push(nuevo);
+  const nuevo = nuevoRepaso(datos, hoy);
+  const idx = lista.findIndex((x) => x.id === datos.id);
+  if (idx >= 0) lista[idx] = nuevo;
+  else lista.push(nuevo);
   guardarListaRepasos(lista);
   return nuevo;
 }
@@ -632,37 +545,12 @@ export function registrarResultadoRepasoSabado(
   id: string,
   exito: boolean,
 ): ItemRepasoSabado | null {
-  const hoy = fechaLocalISO();
   const lista = obtenerRepasosSabado();
-  const item = lista.find((x) => x.id === id);
-  if (!item) return null;
-
-  const anclaFecha = item.proximoSabado > hoy ? item.proximoSabado : hoy;
-
-  if (!exito) {
-    item.etapa = 1;
-    item.dominado = false;
-    item.proximoSabado = calcularSabadoEtapa(hoy, 1);
-    item.ultimoResultado = "fallo";
-    item.actualizadoEn = hoy;
-  } else if (item.etapa === 1) {
-    item.etapa = 2;
-    item.proximoSabado = calcularSabadoEtapa(anclaFecha, 1);
-    item.ultimoResultado = "ok";
-    item.actualizadoEn = hoy;
-  } else if (item.etapa === 2) {
-    item.etapa = 3;
-    item.proximoSabado = calcularSabadoEtapa(anclaFecha, 3);
-    item.ultimoResultado = "ok";
-    item.actualizadoEn = hoy;
-  } else {
-    item.dominado = true;
-    item.ultimoResultado = "ok";
-    item.actualizadoEn = hoy;
-  }
-
+  const idx = lista.findIndex((x) => x.id === id);
+  if (idx < 0) return null;
+  lista[idx] = avanzarRepaso(lista[idx], exito, fechaLocalISO());
   guardarListaRepasos(lista);
-  return item;
+  return lista[idx];
 }
 
 export function eliminarRepasoSabado(id: string): void {
@@ -690,7 +578,10 @@ export function leerTiempoCrono(id: string): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Persistencia de puntaje estimado (0, 1 o 2) para autoevaluación en papel. */
+/**
+ * Puntaje (0, 1 o 2) que dio el ENTREVISTADOR a un ejercicio en `evaluacion.json`.
+ * Elvis nunca lo escribe: solo lo guarda `aplicarDictamenEvaluador()`.
+ */
 export function guardarPuntajeEjercicio(id: string, puntaje: 0 | 1 | 2 | null): void {
   if (!id) return;
   const key = `${PREFIX}puntaje:${id}`;
@@ -752,4 +643,46 @@ export function leerRespuestasSimulador(proyectoId: string): RespuestaSimuladorG
     }
   }
   return res.sort((a, b) => a.indice - b.indice);
+}
+
+/** Ítem mínimo del dictamen del entrevistador que necesita la gamificación. */
+export interface ItemDictamen {
+  ejercicioId?: string;
+  titulo: string;
+  puntaje: number;
+}
+
+/**
+ * Aplica un dictamen del entrevistador (`evaluacion.json`) una sola vez por `evaluadoEn`:
+ * guarda el puntaje de cada ejercicio identificado y agenda en la cola de sábados
+ * todo ejercicio con 0 o 1 (regla 1.º → 2.º → +3 sábados). Devuelve cuántos agendó.
+ */
+export function aplicarDictamenEvaluador(
+  claseId: string,
+  evaluadoEn: string,
+  items: ItemDictamen[],
+  contexto: { clase: string; href: string },
+): number {
+  if (!claseId || !evaluadoEn) return 0;
+  const keyAplicada = `${PREFIX}eval-aplicada:${claseId}`;
+  if (localStorage.getItem(keyAplicada) === evaluadoEn) return 0;
+
+  let agendados = 0;
+  const activos = new Set(
+    obtenerRepasosSabado()
+      .filter((r) => !r.dominado)
+      .map((r) => r.id),
+  );
+  for (const it of items) {
+    const id = it.ejercicioId;
+    if (!id || !/^[A-Za-z0-9-]{1,60}$/.test(id)) continue;
+    if (it.puntaje !== 0 && it.puntaje !== 1 && it.puntaje !== 2) continue;
+    guardarPuntajeEjercicio(id, it.puntaje);
+    if (it.puntaje < 2 && !activos.has(id)) {
+      agendarRepasoSabado({ id, titulo: it.titulo, clase: contexto.clase, href: contexto.href });
+      agendados++;
+    }
+  }
+  localStorage.setItem(keyAplicada, evaluadoEn);
+  return agendados;
 }

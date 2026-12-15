@@ -4,17 +4,17 @@
  * - Calcula el tiempo real con Date.now() para no atrasarse si la pantalla del celular se apaga.
  * - Si recibe `id`, persiste los segundos empleados en localStorage (`roadmap-dev:crono:<id>`)
  *   para alimentar automáticamente el Reporte de Entrega al final de la clase.
- * - Si `pedirPuntaje={true}` (ej. Clase 00), permite anotar el puntaje estimado 0 / 1 / 2 y
- *   agendar con un toque en la cola de repasos de sábado si sacó 0 o 1.
+ * - Cero autocalificación: si el entrevistador ya puntuó este ejercicio (`ejercicioId` en
+ *   `evaluacion.json`), muestra su nota 0 / 1 / 2 en solo lectura; con 0 o 1 el ejercicio
+ *   ya entró a la cola de repasos de sábado.
  */
 interface Props {
   minutos: number;
   titulo?: string;
   id?: string;
-  pedirPuntaje?: boolean;
   clase?: string;
 }
-const { minutos, titulo = "Cronómetro", id = "", pedirPuntaje = false, clase = "" } = Astro.props;
+const { minutos, titulo = "Cronómetro", id = "", clase = "" } = Astro.props;
 const segundosTotales = Math.max(1, Math.round(minutos * 60));
 const mmInicial = String(Math.floor(segundosTotales / 60)).padStart(2, "0");
 const ssInicial = String(segundosTotales % 60).padStart(2, "0");
@@ -118,20 +118,10 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     </div>
   </div>
 
-  {pedirPuntaje && id && (
-    <div class="rd-crono-puntaje">
-      <span class="rd-puntaje-label">Puntaje estimado en hoja:</span>
-      <div class="rd-puntaje-grupo" role="group" aria-label={`Puntaje estimado para ${titulo}`}>
-        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="0">
-          0 · No salió
-        </button>
-        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="1">
-          1 · Parcial / +tiempo
-        </button>
-        <button type="button" class="rd-puntaje-pill" data-puntaje-btn="2">
-          2 · Correcto en tiempo
-        </button>
-      </div>
+  {id && (
+    <div class="rd-crono-puntaje" data-nota-box hidden>
+      <span class="rd-puntaje-label">Nota del entrevistador:</span>
+      <span class="rd-puntaje-pill activo" data-puntaje-btn="" data-nota-entrevistador></span>
       <button type="button" class="rd-puntaje-sabado" data-agendar-sabado hidden>
         <svg
           viewBox="0 0 24 24"
@@ -163,7 +153,6 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
   import {
     agendarRepasoSabado,
     eliminarRepasoSabado,
-    guardarPuntajeEjercicio,
     guardarTiempoCrono,
     leerPuntajeEjercicio,
     leerTiempoCrono,
@@ -226,7 +215,20 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     const iconPause = caja.querySelector<SVGElement>("[data-icon-pause]")!;
     const btnReiniciar = caja.querySelector<HTMLButtonElement>("[data-reiniciar]")!;
 
-    const puntajeBtns = Array.from(caja.querySelectorAll<HTMLButtonElement>("[data-puntaje-btn]"));
+    const notaBox = caja.querySelector<HTMLElement>("[data-nota-box]");
+    const notaEl = caja.querySelector<HTMLElement>("[data-nota-entrevistador]");
+    const TEXTO_NOTA = ["0 · No salió", "1 · Parcial / +tiempo", "2 · Correcto en tiempo"];
+
+    function pintarNota() {
+      if (!notaBox || !notaEl || !cronoId) return;
+      const p = leerPuntajeEjercicio(cronoId);
+      notaBox.hidden = p === null;
+      if (p !== null) {
+        notaEl.dataset.puntajeBtn = String(p);
+        notaEl.textContent = TEXTO_NOTA[p];
+      }
+      actualizarBotonSabado(p);
+    }
     const btnSabado = caja.querySelector<HTMLButtonElement>("[data-agendar-sabado]");
     const labelSabado = caja.querySelector<HTMLSpanElement>("[data-agendar-label]");
 
@@ -273,13 +275,7 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
         sincronizarChipGuardado(0);
       }
 
-      if (puntajeBtns.length > 0) {
-        const p = leerPuntajeEjercicio(cronoId);
-        puntajeBtns.forEach((b) => {
-          b.classList.toggle("activo", p !== null && Number(b.dataset.puntajeBtn) === p);
-        });
-        actualizarBotonSabado(p);
-      }
+      pintarNota();
     }
 
     function actualizarBotonSabado(puntaje: 0 | 1 | 2 | null) {
@@ -366,21 +362,6 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
       }
     });
 
-    puntajeBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        if (!cronoId) return;
-        const val = Number(btn.dataset.puntajeBtn) as 0 | 1 | 2;
-        const actual = leerPuntajeEjercicio(cronoId);
-        const nuevo = actual === val ? null : val;
-        guardarPuntajeEjercicio(cronoId, nuevo);
-        sonarEfecto("pop");
-        puntajeBtns.forEach((b) => {
-          b.classList.toggle("activo", nuevo !== null && Number(b.dataset.puntajeBtn) === nuevo);
-        });
-        actualizarBotonSabado(nuevo);
-      });
-    });
-
     btnSabado?.addEventListener("click", () => {
       if (!cronoId) return;
       const yaEsta = obtenerRepasosSabado().some((r) => r.id === cronoId && !r.dominado);
@@ -400,6 +381,10 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
 
     window.addEventListener("roadmap:gamificacion", (ev) => {
       const motivo = (ev as CustomEvent<{ motivo?: string }>).detail?.motivo;
+      if (motivo === "puntaje") {
+        pintarNota();
+        return;
+      }
       if (motivo === "reset" || motivo === "import" || motivo === "repaso") {
         if (motivo === "reset" && corriendo) {
           window.clearInterval(timerId);
@@ -559,13 +544,9 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
     font-weight: 600;
     color: var(--sl-color-gray-2);
   }
-  .rd-puntaje-grupo {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
   .rd-puntaje-pill {
-    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
     min-height: 2.75rem;
     padding: 0.35rem 0.75rem;
     font-size: var(--sl-text-xs);
@@ -578,10 +559,6 @@ const ssInicial = String(segundosTotales % 60).padStart(2, "0");
       border-color 150ms ease,
       background-color 150ms ease,
       color 150ms ease;
-  }
-  .rd-puntaje-pill:hover {
-    border-color: var(--rd-border-strong);
-    color: var(--sl-color-white);
   }
   .rd-puntaje-pill.activo[data-puntaje-btn="2"] {
     background: var(--rd-emerald-bg);

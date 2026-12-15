@@ -115,32 +115,15 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 <script>
   import {
     FECHA_INICIO_OFICIAL,
-    PREFIX,
     diasHastaInicio,
     obtenerNivel,
     obtenerRacha,
   } from "../scripts/gamificacion";
-
-  const RUTAS_CLASES = [
-    { id: "clase-00", titulo: "Clase 00 · Diagnóstico", href: "/diagnostico/clase-00/", total: 5 },
-    { id: "clase-01", titulo: "Clase 01 · Tipos y scope", href: "/fase-1/clase-01/", total: 7 },
-    {
-      id: "proyecto-01",
-      titulo: "Proyecto 01 · Buscador",
-      href: "/entrevistas/proyecto-01/",
-      total: 3,
-    },
-    {
-      id: "proyecto-02",
-      titulo: "Proyecto 02 · ContextApp",
-      href: "/entrevistas/proyecto-02/",
-      total: 3,
-    },
-  ];
+  import { CLASES } from "../data/clases";
 
   function siguienteClaseActiva(base: string): { titulo: string; url: string } {
-    for (const c of RUTAS_CLASES) {
-      if (localStorage.getItem(`${PREFIX}aprobada:${c.id}`) === "1") continue;
+    for (const c of CLASES) {
+      if (c.estadoRepo === "Aprobada") continue;
       return { titulo: c.titulo, url: `${base}${c.href}` };
     }
     return { titulo: "Tablero de progreso", url: `${base}/inicio/progreso/` };

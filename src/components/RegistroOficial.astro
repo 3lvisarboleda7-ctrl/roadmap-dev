@@ -1,0 +1,47 @@
+---
+/**
+ * Tabla "Registro oficial de correcciones", generada desde el registro único `src/data/clases.ts`.
+ * Solo el entrevistador la cambia, editando ese archivo en un pull request de corrección.
+ */
+import { CLASES } from "../data/clases.ts";
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function tiempo(min?: number): string {
+  if (typeof min !== "number" || min <= 0) return "";
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+}
+---
+
+<table>
+  <thead>
+    <tr>
+      <th>Clase</th>
+      <th>Fase</th>
+      <th>Estado</th>
+      <th>Tiempo usado</th>
+      <th>Nota</th>
+      <th>Próximo repaso (sábado)</th>
+    </tr>
+  </thead>
+  <tbody>
+    {CLASES.map((c) => (
+      <tr>
+        <td>
+          <a href={`${base}${c.href}`}>{c.titulo}</a>
+        </td>
+        <td>{c.fase}</td>
+        <td>{c.estadoRepo}</td>
+        <td>{tiempo(c.minutosUsados)}</td>
+        <td>
+          {typeof c.notaObtenida === "number" && typeof c.notaMaxima === "number"
+            ? `${c.notaObtenida}/${c.notaMaxima}`
+            : ""}
+        </td>
+        <td>{c.proximoRepaso ?? ""}</td>
+      </tr>
+    ))}
+  </tbody>
+</table>
