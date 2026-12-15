@@ -13,13 +13,12 @@ const CLASE_ID_REGEX = /^[a-z0-9-]{2,40}$/;
 const MAX_BODY_BYTES = 12 * 1024 * 1024; // 12 MB máx. (texto + audios cortos .webm)
 
 /**
- * Plugin Vite exclusivo de desarrollo (`astro dev`).
+ * Integración Astro exclusiva de desarrollo (`astro:server:setup` en `astro dev`).
  * - NO se incluye jamás en el build estático (`dist/` / GitHub Pages).
+ * - Se monta al inicio de la pila de middlewares para responder antes del validador
+ *   de `trailingSlash: "always"` de Astro y del recorte de `base` de Vite.
  * - Conecta la pestaña local del navegador con `../roadmap-practica/entregas/<claseId>/`
- *   para que Elvis no tenga que copiar ni pegar transcripciones, tiempos ni audios.
- * - Seguridad en profundidad: verificación de socket loopback, Host whitelist (anti-DNS rebinding),
- *   Sec-Fetch-Site: same-origin, Origin whitelist, token CSRF efímero de 256 bits con comparación
- *   en tiempo constante y sandbox estricto de rutas sin ejecución.
+ *   para que Elvis nunca tenga que copiar ni pegar transcripciones, tiempos ni audios.
  */
 export function puenteEntregaLocal() {
   const tokenSesion = crypto.randomBytes(32).toString("hex");
@@ -108,134 +107,141 @@ export function puenteEntregaLocal() {
     });
   }
 
+  async function manejadorPuente(req, res, next) {
+    const rawUrl = req.url ?? "";
+    const urlObj = new URL(rawUrl, "http://localhost:4321");
+    // Normalizar tanto `/roadmap-dev/__puente-local/estado/` como `/__puente-local/estado`
+    const rutaNorm = urlObj.pathname.replace(/^\/roadmap-dev(?=\/)/, "").replace(/\/+$/, "");
+
+    if (!rutaNorm.startsWith("/__puente-local/")) {
+      next();
+      return;
+    }
+
+    if (req.method === "GET" && rutaNorm === "/__puente-local/estado") {
+      const fallo = verificarPeticionLoopback(req, false);
+      if (fallo) {
+        responderJson(res, 403, { ok: false, error: fallo });
+        return;
+      }
+
+      let existePractica = false;
+      try {
+        const st = await fs.stat(practicaRoot);
+        existePractica = st.isDirectory();
+      } catch {
+        existePractica = false;
+      }
+
+      if (!existePractica) {
+        responderJson(res, 200, { conectado: false });
+        return;
+      }
+
+      const claseId = urlObj.searchParams.get("claseId") ?? "";
+      const archivosCodigo = await listarArchivosCodigoClase(claseId);
+
+      responderJson(res, 200, {
+        conectado: true,
+        token: tokenSesion,
+        destinoBase: "roadmap-practica/entregas",
+        archivosCodigo,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && rutaNorm === "/__puente-local/guardar") {
+      const fallo = verificarPeticionLoopback(req, true);
+      if (fallo) {
+        responderJson(res, 403, { ok: false, error: fallo });
+        return;
+      }
+
+      try {
+        const rawBody = await leerBodyLimites(req);
+        const body = JSON.parse(rawBody);
+        const claseId = String(body?.claseId ?? "");
+        if (!CLASE_ID_REGEX.test(claseId)) {
+          responderJson(res, 400, { ok: false, error: "Identificador de clase inválido" });
+          return;
+        }
+
+        const dirDestino = path.resolve(entregasRoot, claseId);
+        if (!dirDestino.startsWith(entregasRoot + path.sep)) {
+          responderJson(res, 403, { ok: false, error: "Ruta fuera del sandbox bloqueada" });
+          return;
+        }
+
+        await fs.mkdir(dirDestino, { recursive: true });
+        const guardados = [];
+
+        if (typeof body.markdown === "string" && body.markdown.trim().length > 0) {
+          await fs.writeFile(
+            path.join(dirDestino, "entrega.md"),
+            body.markdown.slice(0, 300_000),
+            "utf8",
+          );
+          guardados.push(`entregas/${claseId}/entrega.md`);
+        }
+
+        if (body.datos && typeof body.datos === "object") {
+          const metaSegura = {
+            claseId,
+            actualizadoEn: new Date().toISOString(),
+            datos: body.datos,
+          };
+          await fs.writeFile(
+            path.join(dirDestino, "entrega.json"),
+            JSON.stringify(metaSegura, null, 2),
+            "utf8",
+          );
+          guardados.push(`entregas/${claseId}/entrega.json`);
+        }
+
+        if (Array.isArray(body.audios) && body.audios.length > 0) {
+          const dirAudios = path.join(dirDestino, "audios");
+          await fs.mkdir(dirAudios, { recursive: true });
+
+          for (const item of body.audios.slice(0, 20)) {
+            const numero = Number(item?.numero);
+            const base64 = String(item?.base64 ?? "");
+            const mime = String(item?.mime ?? "audio/webm").toLowerCase();
+            if (!Number.isInteger(numero) || numero < 1 || numero > 20 || !base64) continue;
+
+            const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
+            const nombreArchivo = `repregunta-${numero}.${ext}`;
+            const rutaAudio = path.resolve(dirAudios, nombreArchivo);
+            if (!rutaAudio.startsWith(dirAudios + path.sep)) continue;
+
+            const buffer = Buffer.from(base64, "base64");
+            if (buffer.length > 0 && buffer.length <= 6 * 1024 * 1024) {
+              await fs.writeFile(rutaAudio, buffer);
+              guardados.push(`entregas/${claseId}/audios/${nombreArchivo}`);
+            }
+          }
+        }
+
+        responderJson(res, 200, {
+          ok: true,
+          carpeta: `roadmap-practica/entregas/${claseId}`,
+          guardados,
+        });
+      } catch {
+        responderJson(res, 400, { ok: false, error: "No se pudo procesar la entrega local" });
+      }
+      return;
+    }
+
+    responderJson(res, 405, { ok: false, error: "Método no permitido" });
+  }
+
   return {
     name: "roadmap-puente-entrega-local",
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        const rawUrl = req.url ?? "";
-        if (!rawUrl.startsWith("/roadmap-dev/__puente-local/")) {
-          next();
-          return;
-        }
-
-        const urlObj = new URL(rawUrl, "http://localhost:4321");
-
-        if (req.method === "GET" && urlObj.pathname === "/roadmap-dev/__puente-local/estado") {
-          const fallo = verificarPeticionLoopback(req, false);
-          if (fallo) {
-            responderJson(res, 403, { ok: false, error: fallo });
-            return;
-          }
-
-          let existePractica = false;
-          try {
-            const st = await fs.stat(practicaRoot);
-            existePractica = st.isDirectory();
-          } catch {
-            existePractica = false;
-          }
-
-          if (!existePractica) {
-            responderJson(res, 200, { conectado: false });
-            return;
-          }
-
-          const claseId = urlObj.searchParams.get("claseId") ?? "";
-          const archivosCodigo = await listarArchivosCodigoClase(claseId);
-
-          responderJson(res, 200, {
-            conectado: true,
-            token: tokenSesion,
-            destinoBase: "roadmap-practica/entregas",
-            archivosCodigo,
-          });
-          return;
-        }
-
-        if (req.method === "POST" && urlObj.pathname === "/roadmap-dev/__puente-local/guardar") {
-          const fallo = verificarPeticionLoopback(req, true);
-          if (fallo) {
-            responderJson(res, 403, { ok: false, error: fallo });
-            return;
-          }
-
-          try {
-            const rawBody = await leerBodyLimites(req);
-            const body = JSON.parse(rawBody);
-            const claseId = String(body?.claseId ?? "");
-            if (!CLASE_ID_REGEX.test(claseId)) {
-              responderJson(res, 400, { ok: false, error: "Identificador de clase inválido" });
-              return;
-            }
-
-            const dirDestino = path.resolve(entregasRoot, claseId);
-            if (!dirDestino.startsWith(entregasRoot + path.sep)) {
-              responderJson(res, 403, { ok: false, error: "Ruta fuera del sandbox bloqueada" });
-              return;
-            }
-
-            await fs.mkdir(dirDestino, { recursive: true });
-            const guardados = [];
-
-            if (typeof body.markdown === "string" && body.markdown.trim().length > 0) {
-              await fs.writeFile(
-                path.join(dirDestino, "entrega.md"),
-                body.markdown.slice(0, 300_000),
-                "utf8",
-              );
-              guardados.push(`entregas/${claseId}/entrega.md`);
-            }
-
-            if (body.datos && typeof body.datos === "object") {
-              const metaSegura = {
-                claseId,
-                actualizadoEn: new Date().toISOString(),
-                datos: body.datos,
-              };
-              await fs.writeFile(
-                path.join(dirDestino, "entrega.json"),
-                JSON.stringify(metaSegura, null, 2),
-                "utf8",
-              );
-              guardados.push(`entregas/${claseId}/entrega.json`);
-            }
-
-            if (Array.isArray(body.audios) && body.audios.length > 0) {
-              const dirAudios = path.join(dirDestino, "audios");
-              await fs.mkdir(dirAudios, { recursive: true });
-
-              for (const item of body.audios.slice(0, 20)) {
-                const numero = Number(item?.numero);
-                const base64 = String(item?.base64 ?? "");
-                const mime = String(item?.mime ?? "audio/webm").toLowerCase();
-                if (!Number.isInteger(numero) || numero < 1 || numero > 20 || !base64) continue;
-
-                const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
-                const nombreArchivo = `repregunta-${numero}.${ext}`;
-                const rutaAudio = path.resolve(dirAudios, nombreArchivo);
-                if (!rutaAudio.startsWith(dirAudios + path.sep)) continue;
-
-                const buffer = Buffer.from(base64, "base64");
-                if (buffer.length > 0 && buffer.length <= 6 * 1024 * 1024) {
-                  await fs.writeFile(rutaAudio, buffer);
-                  guardados.push(`entregas/${claseId}/audios/${nombreArchivo}`);
-                }
-              }
-            }
-
-            responderJson(res, 200, {
-              ok: true,
-              carpeta: `roadmap-practica/entregas/${claseId}`,
-              guardados,
-            });
-          } catch {
-            responderJson(res, 400, { ok: false, error: "No se pudo procesar la entrega local" });
-          }
-          return;
-        }
-
-        responderJson(res, 405, { ok: false, error: "Método no permitido" });
-      });
+    hooks: {
+      "astro:server:setup": ({ server }) => {
+        // Insertar al inicio de la pila para interceptar antes de la redirección trailingSlash de Astro
+        server.middlewares.stack.unshift({ route: "", handle: manejadorPuente });
+      },
     },
   };
 }

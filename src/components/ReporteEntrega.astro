@@ -468,13 +468,13 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
     void consultarPuenteLocal(cfg.claseId).then((est) => {
       if (!est.conectado) return;
       btnSendEditor.hidden = false;
-      btnCopy.classList.add("secundario");
-      copyLabel.textContent = "Copiar texto (modo celular)";
+      // Ocultar por completo el botón de copiar cuando está conectado al editor local
+      btnCopy.hidden = true;
       bridgeBadge.hidden = false;
       if (est.archivosCodigo && est.archivosCodigo.length > 0) {
         bridgeBadge.textContent = `Conectado al editor · Código detectado en roadmap-practica: ${est.archivosCodigo.join(", ")}`;
       } else {
-        bridgeBadge.textContent = `Conectado al editor · Se guardará directo en ${est.destinoBase}/${cfg!.claseId}/ sin copiar ni pegar`;
+        bridgeBadge.textContent = `Conectado al editor · Se guardará directo en ${est.destinoBase}/${cfg!.claseId}/`;
       }
     });
 

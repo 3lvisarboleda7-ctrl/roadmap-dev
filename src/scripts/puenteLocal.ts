@@ -31,7 +31,7 @@ export async function consultarPuenteLocal(claseId = ""): Promise<EstadoPuenteLo
   }
   try {
     const qs = claseId ? `?claseId=${encodeURIComponent(claseId)}` : "";
-    const resp = await fetch(`/roadmap-dev/__puente-local/estado${qs}`, {
+    const resp = await fetch(`/roadmap-dev/__puente-local/estado/${qs}`, {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
@@ -83,7 +83,7 @@ export async function enviarEntregaAlEditor(payload: {
   }
 
   try {
-    const resp = await fetch("/roadmap-dev/__puente-local/guardar", {
+    const resp = await fetch("/roadmap-dev/__puente-local/guardar/", {
       method: "POST",
       credentials: "same-origin",
       headers: {

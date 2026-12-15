@@ -430,8 +430,10 @@ const payload = JSON.stringify({
       const respondidas = guardadas.filter((g) => g.transcripcion.length > 0 || g.tieneAudio);
       summaryEl.textContent =
         respondidas.length === 0
-          ? "0 repreguntas registradas aún (se integran solas en tu Reporte de Entrega)"
-          : `${respondidas.length} / ${cfg.preguntas.length} repreguntas registradas para revisión del entrevistador`;
+          ? puenteActivo
+            ? "0 repreguntas grabadas · Al grabar se envían solas a tu editor"
+            : "0 repreguntas registradas aún"
+          : `${respondidas.length} / ${cfg.preguntas.length} repreguntas listas para evaluación del entrevistador`;
 
       slotsBox.innerHTML = "";
       cfg.preguntas.forEach((_p, i) => {
@@ -873,13 +875,14 @@ const payload = JSON.stringify({
       if (puenteActivo) {
         bridgePill.hidden = false;
         btnSendEditor.hidden = false;
-        btnCopyAll.classList.remove("rd-sim-btn-primary");
-        btnCopyAll.textContent = "Copiar texto (modo celular)";
-        // Si ya había grabaciones previas en IndexedDB/localStorage, sincronizarlas solas al instante
+        // Ocultar por completo cualquier botón de copiar cuando está conectado al editor local
+        btnCopyAll.hidden = true;
+        pintarSlotsYResumen();
         if (leerRespuestasSimulador(cfg!.proyectoId).length > 0) {
           void sincronizarConEditor(true);
         }
       } else {
+        btnCopyAll.hidden = false;
         btnCopyAll.classList.add("rd-sim-btn-primary");
         btnCopyAll.textContent = "Copiar mis respuestas orales para el chat";
       }
