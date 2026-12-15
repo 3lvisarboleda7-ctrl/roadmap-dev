@@ -150,6 +150,35 @@ export function puenteEntregaLocal() {
       return;
     }
 
+    if (req.method === "GET" && rutaNorm === "/__puente-local/evaluacion") {
+      const fallo = verificarPeticionLoopback(req, false);
+      if (fallo) {
+        responderJson(res, 403, { ok: false, error: fallo });
+        return;
+      }
+
+      const claseId = urlObj.searchParams.get("claseId") ?? "";
+      if (!CLASE_ID_REGEX.test(claseId)) {
+        responderJson(res, 200, { disponible: false });
+        return;
+      }
+
+      const archivoEval = path.resolve(entregasRoot, claseId, "evaluacion.json");
+      if (!archivoEval.startsWith(entregasRoot + path.sep)) {
+        responderJson(res, 403, { disponible: false });
+        return;
+      }
+
+      try {
+        const raw = await fs.readFile(archivoEval, "utf8");
+        const evaluacion = JSON.parse(raw);
+        responderJson(res, 200, { disponible: true, evaluacion });
+      } catch {
+        responderJson(res, 200, { disponible: false });
+      }
+      return;
+    }
+
     if (req.method === "POST" && rutaNorm === "/__puente-local/guardar") {
       const fallo = verificarPeticionLoopback(req, true);
       if (fallo) {

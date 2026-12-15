@@ -17,6 +17,23 @@ export interface AudioEntregaLocal {
   base64: string;
 }
 
+export interface ItemEvaluacionEntrevistador {
+  indice?: number;
+  titulo: string;
+  puntaje: number;
+  maximo: number;
+  aciertos: string;
+  porMejorar: string;
+}
+
+export interface EvaluacionEntrevistador {
+  claseId: string;
+  esPrueba?: boolean;
+  evaluadoEn: string;
+  resumenGeneral: string;
+  items: ItemEvaluacionEntrevistador[];
+}
+
 let tokenMemoria: string | null = null;
 
 function esEntornoLoopback(): boolean {
@@ -105,5 +122,30 @@ export async function enviarEntregaAlEditor(payload: {
     };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function consultarEvaluacionLocal(
+  claseId: string,
+): Promise<EvaluacionEntrevistador | null> {
+  if (!esEntornoLoopback() || !claseId) return null;
+  try {
+    const resp = await fetch(
+      `/roadmap-dev/__puente-local/evaluacion/?claseId=${encodeURIComponent(claseId)}`,
+      {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+      },
+    );
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as {
+      disponible?: boolean;
+      evaluacion?: EvaluacionEntrevistador;
+    };
+    if (!json.disponible || !json.evaluacion) return null;
+    return json.evaluacion;
+  } catch {
+    return null;
   }
 }

@@ -35,6 +35,9 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
       <span class="rd-reporte-bridge" data-reporte-bridge hidden></span>
     </div>
     <div class="rd-reporte-btns">
+      <button type="button" class="rd-reporte-copy secundario" data-reporte-check-eval hidden>
+        Ver dictamen en esta página
+      </button>
       <button type="button" class="rd-reporte-copy" data-reporte-send-editor hidden>
         <svg
           viewBox="0 0 24 24"
@@ -153,6 +156,17 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
     </summary>
     <pre class="rd-reporte-pre" data-reporte-pre></pre>
   </details>
+
+  <div class="rd-reporte-eval" data-reporte-eval hidden>
+    <div class="rd-reporte-subhead">
+      <strong class="rd-reporte-eval-title" data-reporte-eval-title>
+        Dictamen del entrevistador
+      </strong>
+      <span class="rd-reporte-eval-date" data-reporte-eval-date></span>
+    </div>
+    <p class="rd-reporte-eval-resumen" data-reporte-eval-resumen></p>
+    <div class="rd-reporte-eval-list" data-reporte-eval-list></div>
+  </div>
 </div>
 
 <script>
@@ -164,7 +178,11 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
     leerTiempoCrono,
     sonarEfecto,
   } from "../scripts/gamificacion";
-  import { consultarPuenteLocal, enviarEntregaAlEditor } from "../scripts/puenteLocal";
+  import {
+    consultarEvaluacionLocal,
+    consultarPuenteLocal,
+    enviarEntregaAlEditor,
+  } from "../scripts/puenteLocal";
 
   interface PayloadReporte {
     claseId: string;
@@ -215,10 +233,17 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
 
     const pre = root.querySelector<HTMLPreElement>("[data-reporte-pre]")!;
     const bridgeBadge = root.querySelector<HTMLSpanElement>("[data-reporte-bridge]")!;
+    const btnCheckEval = root.querySelector<HTMLButtonElement>("[data-reporte-check-eval]")!;
     const btnSendEditor = root.querySelector<HTMLButtonElement>("[data-reporte-send-editor]")!;
     const sendLabel = root.querySelector<HTMLSpanElement>("[data-send-label]")!;
     const btnCopy = root.querySelector<HTMLButtonElement>("[data-reporte-copy]")!;
     const copyLabel = root.querySelector<HTMLSpanElement>("[data-copy-label]")!;
+
+    const evalBox = root.querySelector<HTMLDivElement>("[data-reporte-eval]")!;
+    const evalTitle = root.querySelector<HTMLElement>("[data-reporte-eval-title]")!;
+    const evalDate = root.querySelector<HTMLSpanElement>("[data-reporte-eval-date]")!;
+    const evalResumen = root.querySelector<HTMLParagraphElement>("[data-reporte-eval-resumen]")!;
+    const evalList = root.querySelector<HTMLDivElement>("[data-reporte-eval-list]")!;
 
     const codigoInput = root.querySelector<HTMLTextAreaElement>("[data-reporte-codigo]");
     const testsInput = root.querySelector<HTMLTextAreaElement>("[data-reporte-tests]");
@@ -465,9 +490,53 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
       }
     });
 
+    async function cargarDictamenReporte(avisarSiVacio = false) {
+      if (!cfg) return;
+      const ev = await consultarEvaluacionLocal(cfg.claseId);
+      if (!ev) {
+        if (avisarSiVacio) {
+          btnCheckEval.textContent = 'Pídeme en el chat: "Evalúame"';
+          window.setTimeout(() => {
+            btnCheckEval.textContent = "Ver dictamen en esta página";
+          }, 2600);
+        }
+        return;
+      }
+      evalBox.hidden = false;
+      evalTitle.textContent = ev.esPrueba
+        ? "Dictamen del entrevistador (práctica previa)"
+        : "Dictamen oficial del entrevistador";
+      evalDate.textContent = ev.evaluadoEn;
+      evalResumen.textContent = ev.resumenGeneral;
+      evalList.innerHTML = "";
+      ev.items.forEach((it) => {
+        const card = document.createElement("div");
+        card.className = "rd-rep-eval-item";
+        const head = document.createElement("div");
+        head.className = "rd-rep-eval-top";
+        const t = document.createElement("strong");
+        t.textContent = it.titulo;
+        const n = document.createElement("span");
+        n.textContent = `Nota: ${it.puntaje}/${it.maximo}`;
+        head.append(t, n);
+
+        const okP = document.createElement("p");
+        okP.textContent = `Aciertos: ${it.aciertos}`;
+        const fixP = document.createElement("p");
+        fixP.textContent = `Por mejorar: ${it.porMejorar}`;
+        card.append(head, okP, fixP);
+        evalList.appendChild(card);
+      });
+    }
+
+    btnCheckEval.addEventListener("click", () => {
+      void cargarDictamenReporte(true);
+    });
+
     void consultarPuenteLocal(cfg.claseId).then((est) => {
       if (!est.conectado) return;
       btnSendEditor.hidden = false;
+      btnCheckEval.hidden = false;
       // Ocultar por completo el botón de copiar cuando está conectado al editor local
       btnCopy.hidden = true;
       bridgeBadge.hidden = false;
@@ -476,6 +545,7 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
       } else {
         bridgeBadge.textContent = `Conectado al editor · Se guardará directo en ${est.destinoBase}/${cfg!.claseId}/`;
       }
+      void cargarDictamenReporte(false);
     });
 
     window.addEventListener("roadmap:gamificacion", (ev) => {
@@ -688,5 +758,58 @@ const payload = JSON.stringify({ claseId, tituloClase, pedirCodigo, ejercicios }
     color: var(--sl-color-gray-1);
     white-space: pre-wrap;
     overflow-x: auto;
+  }
+
+  .rd-reporte-eval {
+    padding: 0.85rem 0.95rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+  .rd-reporte-eval-title {
+    font-size: var(--sl-text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-accent-high);
+  }
+  .rd-reporte-eval-date {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+  .rd-reporte-eval-resumen {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  .rd-reporte-eval-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .rd-reporte-eval-list :global(.rd-rep-eval-item) {
+    padding: 0.65rem 0.8rem;
+    border-radius: var(--rd-radius-sm);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-gray-1);
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+  .rd-reporte-eval-list :global(.rd-rep-eval-item p) {
+    margin: 0;
+    line-height: 1.5;
+  }
+  .rd-reporte-eval-list :global(.rd-rep-eval-top) {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--sl-color-white);
   }
 </style>

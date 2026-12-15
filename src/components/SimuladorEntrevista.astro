@@ -157,6 +157,9 @@ const payload = JSON.stringify({
       </span>
     </div>
     <div class="rd-sim-foot-actions">
+      <button type="button" class="rd-sim-btn" data-sim-check-eval hidden>
+        Ver dictamen en esta página
+      </button>
       <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-send-editor hidden>
         Enviar directo al editor (sin copiar)
       </button>
@@ -164,6 +167,18 @@ const payload = JSON.stringify({
         Copiar texto (modo celular)
       </button>
     </div>
+  </div>
+
+  <!-- Panel en vivo donde aparece la evaluación escrita por el entrevistador desde el editor -->
+  <div class="rd-sim-eval" data-sim-eval hidden>
+    <div class="rd-sim-eval-head">
+      <span class="rd-sim-eval-kicker" data-sim-eval-kicker>
+        Dictamen del entrevistador
+      </span>
+      <span class="rd-sim-eval-date" data-sim-eval-date></span>
+    </div>
+    <p class="rd-sim-eval-resumen" data-sim-eval-resumen></p>
+    <div class="rd-sim-eval-items" data-sim-eval-items></div>
   </div>
 </div>
 
@@ -177,6 +192,7 @@ const payload = JSON.stringify({
   import {
     type AudioEntregaLocal,
     blobABase64,
+    consultarEvaluacionLocal,
     consultarPuenteLocal,
     enviarEntregaAlEditor,
   } from "../scripts/puenteLocal";
@@ -327,8 +343,15 @@ const payload = JSON.stringify({
     const transInput = root.querySelector<HTMLTextAreaElement>("[data-sim-trans-input]")!;
     const bridgePill = root.querySelector<HTMLSpanElement>("[data-sim-bridge-pill]")!;
     const summaryEl = root.querySelector<HTMLSpanElement>("[data-sim-summary]")!;
+    const btnCheckEval = root.querySelector<HTMLButtonElement>("[data-sim-check-eval]")!;
     const btnSendEditor = root.querySelector<HTMLButtonElement>("[data-sim-send-editor]")!;
     const btnCopyAll = root.querySelector<HTMLButtonElement>("[data-sim-copy-all]")!;
+
+    const evalBox = root.querySelector<HTMLDivElement>("[data-sim-eval]")!;
+    const evalKicker = root.querySelector<HTMLSpanElement>("[data-sim-eval-kicker]")!;
+    const evalDate = root.querySelector<HTMLSpanElement>("[data-sim-eval-date]")!;
+    const evalResumen = root.querySelector<HTMLParagraphElement>("[data-sim-eval-resumen]")!;
+    const evalItems = root.querySelector<HTMLDivElement>("[data-sim-eval-items]")!;
 
     let puenteActivo = false;
     let debounceSync: number | undefined;
@@ -870,17 +893,78 @@ const payload = JSON.stringify({
       }
     });
 
+    async function cargarDictamenEntrevistador(notificarSiVacio = false) {
+      if (!cfg || !puenteActivo) return;
+      const ev = await consultarEvaluacionLocal(cfg.proyectoId);
+      if (!ev) {
+        if (notificarSiVacio) {
+          btnCheckEval.textContent = 'Pídeme en el chat: "Evalúa mi Proyecto"';
+          window.setTimeout(() => {
+            btnCheckEval.textContent = "Ver dictamen en esta página";
+          }, 2800);
+        }
+        return;
+      }
+
+      evalBox.hidden = false;
+      evalKicker.textContent = ev.esPrueba
+        ? "Dictamen del entrevistador (práctica previa al 19 dic)"
+        : "Dictamen oficial del entrevistador";
+      evalDate.textContent = `Evaluado: ${ev.evaluadoEn}`;
+      evalResumen.textContent = ev.resumenGeneral;
+      evalItems.innerHTML = "";
+
+      ev.items.forEach((it) => {
+        const card = document.createElement("div");
+        card.className = "rd-sim-eval-item";
+
+        const top = document.createElement("div");
+        top.className = "rd-sim-eval-item-top";
+
+        const tit = document.createElement("strong");
+        tit.textContent = it.titulo;
+
+        const nota = document.createElement("span");
+        nota.className =
+          it.puntaje >= it.maximo ? "rd-sim-eval-nota ok" : "rd-sim-eval-nota parcial";
+        nota.textContent = `Nota: ${it.puntaje} / ${it.maximo}`;
+
+        top.append(tit, nota);
+
+        const pOk = document.createElement("p");
+        pOk.className = "rd-sim-eval-line";
+        const bOk = document.createElement("strong");
+        bOk.textContent = "Qué salió bien: ";
+        pOk.append(bOk, it.aciertos);
+
+        const pFix = document.createElement("p");
+        pFix.className = "rd-sim-eval-line";
+        const bFix = document.createElement("strong");
+        bFix.textContent = "Qué pulir para el 2/2: ";
+        pFix.append(bFix, it.porMejorar);
+
+        card.append(top, pOk, pFix);
+        evalItems.appendChild(card);
+      });
+    }
+
+    btnCheckEval.addEventListener("click", () => {
+      void cargarDictamenEntrevistador(true);
+    });
+
     void consultarPuenteLocal(cfg.proyectoId).then((est) => {
       puenteActivo = est.conectado;
       if (puenteActivo) {
         bridgePill.hidden = false;
         btnSendEditor.hidden = false;
+        btnCheckEval.hidden = false;
         // Ocultar por completo cualquier botón de copiar cuando está conectado al editor local
         btnCopyAll.hidden = true;
         pintarSlotsYResumen();
         if (leerRespuestasSimulador(cfg!.proyectoId).length > 0) {
           void sincronizarConEditor(true);
         }
+        void cargarDictamenEntrevistador(false);
       } else {
         btnCopyAll.hidden = false;
         btnCopyAll.classList.add("rd-sim-btn-primary");
@@ -1226,5 +1310,92 @@ const payload = JSON.stringify({
   .rd-sim-summary {
     font-size: var(--sl-text-xs);
     color: var(--sl-color-gray-2);
+  }
+
+  .rd-sim-eval {
+    padding: 0.95rem 1rem;
+    border-top: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .rd-sim-eval-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-sim-eval-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-sim-eval-date {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .rd-sim-eval-resumen {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-eval-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-item) {
+    padding: 0.75rem 0.85rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-item-top) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-nota) {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+  }
+  .rd-sim-eval-items :global(.rd-sim-eval-nota.ok) {
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+  }
+  .rd-sim-eval-items :global(.rd-sim-eval-nota.parcial) {
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-line) {
+    margin: 0;
+    font-size: var(--sl-text-xs);
+    line-height: 1.55;
+    color: var(--sl-color-gray-1);
   }
 </style>
