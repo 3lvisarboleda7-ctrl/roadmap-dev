@@ -6,27 +6,16 @@
  * - Respaldo (Exportar / Importar JSON) para sincronizar entre PC y celular.
  */
 import GraficosProgreso from "./GraficosProgreso.astro";
-
-interface Clase {
-  id: string;
-  titulo: string;
-  href: string;
-  fase?: string;
-  total?: number;
-  estadoRepo?: "Pendiente" | "Entregada" | "Aprobada";
-  minutosUsados?: number;
-  notaObtenida?: number;
-  notaMaxima?: number;
-  proximoRepaso?: string;
-}
+import { CLASES, type ClaseRegistro } from "../data/clases.ts";
 
 interface Props {
-  clases: Clase[];
+  /** Por defecto, el registro oficial único `src/data/clases.ts`. */
+  clases?: ClaseRegistro[];
   fechaInicio?: string;
   semanasTotales?: number;
 }
 
-const { clases, fechaInicio = "2026-12-19", semanasTotales = 29 } = Astro.props;
+const { clases = CLASES, fechaInicio = "2026-12-19", semanasTotales = 29 } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const minutosRegistrados = clases.reduce((acc, c) => acc + (c.minutosUsados ?? 0), 0);
@@ -319,7 +308,7 @@ const repasosAgendados = clases
           <th>Clase / Proyecto</th>
           <th>Avance de entrega</th>
           <th>Nota / Repaso</th>
-          <th>Aprobada</th>
+          <th>Corrección oficial</th>
         </tr>
       </thead>
       <tbody>
@@ -369,14 +358,35 @@ const repasosAgendados = clases
                   {c.proximoRepaso && <span class="rd-repaso-chip">Sáb {c.proximoRepaso}</span>}
                 </div>
               </td>
-              <td class="rd-celda-check" data-label="Aprobada">
-                <label class="rd-check-hit" title={`Marcar ${c.titulo} como aprobada`}>
-                  <input
-                    type="checkbox"
-                    aria-label={`Marcar ${c.titulo} como aprobada`}
-                    data-aprobada
-                  />
-                </label>
+              <td class="rd-celda-check" data-label="Corrección oficial">
+                {c.estadoRepo === "Aprobada" ? (
+                  <span
+                    class="rd-check-hit rd-aprobada-oficial"
+                    title="Aprobada por el entrevistador en la corrección oficial"
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="24"
+                      height="24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    <span class="sr-only">Aprobada por el entrevistador</span>
+                  </span>
+                ) : (
+                  <span
+                    class="rd-check-hit rd-aprobada-pendiente"
+                    title="Solo el entrevistador la aprueba, mediante pull request de corrección"
+                  >
+                    {c.estadoRepo === "Entregada" ? "En revisión" : "—"}
+                  </span>
+                )}
               </td>
             </tr>
           );
@@ -453,13 +463,12 @@ const repasosAgendados = clases
     eliminarRepasoSabado,
     emitirCambio,
     fechaLocalISO,
-    mostrarFlotanteXP,
     obtenerRepasosSabado,
-    registrarItemReversible,
     registrarResultadoRepasoSabado,
     reiniciarProgresoLocal,
     sonarEfecto,
   } from "../scripts/gamificacion";
+  import { MAX_RESPALDO_BYTES, filtrarRespaldo } from "../scripts/logica";
 
   function etapaPorSemana(sem: number): string {
     if (sem <= 4) return "Calendario: Fase 1 · Lógica y JS";
@@ -746,22 +755,8 @@ const repasosAgendados = clases
           if (localStorage.getItem(`${PREFIX}check:${id}:${i}`) === "1") hechos++;
         }
 
-        const checkAprobada = fila.querySelector<HTMLInputElement>("[data-aprobada]")!;
-        const keyAprobada = `${PREFIX}aprobada:${id}`;
-        const valorLocal = localStorage.getItem(keyAprobada);
-        const estaAprobada = valorLocal === "1" || (valorLocal === null && aprobadaRepo);
-        checkAprobada.checked = estaAprobada;
-
-        if (checkAprobada.dataset.listo !== "1") {
-          checkAprobada.dataset.listo = "1";
-          checkAprobada.addEventListener("change", () => {
-            registrarItemReversible(`aprobada:${id}`, checkAprobada.checked, true);
-            if (checkAprobada.checked) {
-              mostrarFlotanteXP(checkAprobada, "+100 XP");
-            }
-            pintarTodo();
-          });
-        }
+        // Cero autocalificación: solo la corrección oficial (src/data/clases.ts) aprueba.
+        const estaAprobada = aprobadaRepo;
 
         const hechosEfectivos = estaAprobada ? total : hechos;
         checksHechosGlobal += hechosEfectivos;
@@ -978,63 +973,17 @@ const repasosAgendados = clases
       if (msg) msg.textContent = "Respaldo descargado.";
     });
 
-    const PREFIJOS_PERMITIDOS = [
-      "check:",
-      "aprobada:",
-      "fecha:",
-      "total:",
-      "bonos-xp",
-      "sonido-mute",
-      "mascota-dormida",
-      "pista:",
-      "retos-pendientes",
-      "repasos-sabado",
-      "crono:",
-      "puntaje:",
-      "pred:",
-      "pred-txt:",
-      "aws5:",
-      "aws-txt:",
-      "flash:",
-      "sim-resp:",
-      "nota-entrega:",
-      "codigo-entrega:",
-      "tests-entrega:",
-    ];
-
     inputImportar?.addEventListener("change", async () => {
       const archivo = inputImportar.files?.[0];
       if (!archivo) return;
       try {
-        if (archivo.size > 512 * 1024) {
+        if (archivo.size > MAX_RESPALDO_BYTES) {
           throw new Error("Archivo demasiado grande (máximo 512 KB)");
         }
         const texto = await archivo.text();
-        const datos = JSON.parse(texto) as Record<string, unknown>;
-        if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
-          throw new Error("Formato inválido");
-        }
-        let importados = 0;
-        for (const [k, v] of Object.entries(datos)) {
-          if (
-            k === "__proto__" ||
-            k === "constructor" ||
-            k === "prototype" ||
-            !k.startsWith(PREFIX) ||
-            typeof v !== "string" ||
-            v.length > 100_000
-          ) {
-            continue;
-          }
-          const subClave = k.slice(PREFIX.length);
-          const permitida = PREFIJOS_PERMITIDOS.some(
-            (p) => subClave === p || (p.endsWith(":") && subClave.startsWith(p)),
-          );
-          if (permitida) {
-            localStorage.setItem(k, v);
-            importados++;
-          }
-        }
+        const aceptadas = filtrarRespaldo(JSON.parse(texto), PREFIX);
+        for (const [k, v] of aceptadas) localStorage.setItem(k, v);
+        const importados = aceptadas.length;
         pintarTodo();
         emitirCambio("import");
         if (msg) msg.textContent = `Avance restaurado (${importados} registros verificados).`;
@@ -1410,11 +1359,17 @@ const repasosAgendados = clases
     min-height: 2.75rem;
     cursor: pointer;
   }
-  .rd-progreso input[type="checkbox"] {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--sl-color-accent);
-    cursor: pointer;
+  .rd-check-hit.rd-aprobada-oficial,
+  .rd-check-hit.rd-aprobada-pendiente {
+    cursor: default;
+  }
+  .rd-aprobada-oficial {
+    color: var(--rd-emerald-text);
+  }
+  .rd-aprobada-pendiente {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+    font-weight: 600;
   }
 
   /* Móvil (< 680px): tarjetas apiladas sin scroll horizontal */

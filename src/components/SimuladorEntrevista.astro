@@ -811,7 +811,9 @@ const payload = JSON.stringify({
           window.clearInterval(pollEvalTimer);
           pollEvalTimer = undefined;
           btnSendEditor.textContent = "Evaluar mis audios en esta página";
-          bridgePill.textContent = `Dictamen listo (${est.evaluacion?.items.length ?? 0} evaluada(s))`;
+          bridgePill.textContent = est.error
+            ? est.error
+            : `Dictamen listo (${est.evaluacion?.items.length ?? 0} evaluada(s))`;
           if (est.evaluacion) {
             sonarEfecto("celebrar");
             evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });

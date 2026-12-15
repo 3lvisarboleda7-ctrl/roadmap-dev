@@ -1,0 +1,20 @@
+# Actualizaciones automáticas por pull request (nunca se fusionan solas: Elvis revisa y aprueba).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: America/Lima
+    open-pull-requests-limit: 5
+    groups:
+      astro:
+        patterns: ["astro", "@astrojs/*", "starlight-*", "astro-*", "@vite-pwa/*"]
+      dev:
+        dependency-type: development
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: America/Lima

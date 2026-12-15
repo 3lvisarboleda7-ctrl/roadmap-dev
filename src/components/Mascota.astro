@@ -421,6 +421,7 @@
     registrarBonoEntrenamiento,
     sonarEfecto,
   } from "../scripts/gamificacion";
+  import { clasesAprobadasOficiales } from "../data/clases";
 
   interface EjercicioPistas {
     id: string;
@@ -1119,17 +1120,29 @@
             hablarTemporal("¡+15 XP! Paso completado. Mantén ese enfoque.", "wand", 4200);
           }
         }
-      } else if (target.hasAttribute("data-aprobada") && target.checked) {
-        lanzarConfetiPixelado(btnMascota);
-        sonarEfecto("celebrar");
-        saltar();
-        hablarTemporal(
-          "¡+100 XP! Clase aprobada oficialmente. Descarga tu respaldo JSON para el celular.",
-          "celebrate",
-          7000,
-        );
       }
     });
+
+    // Celebración de aprobaciones OFICIALES (registro src/data/clases.ts, cero autocalificación):
+    // la primera vez que este dispositivo ve una clase aprobada por el entrevistador.
+    const aprobadasSinCelebrar = clasesAprobadasOficiales().filter(
+      (c) => localStorage.getItem(`${PREFIX}celebrada:${c.id}`) !== "1",
+    );
+    if (aprobadasSinCelebrar.length > 0) {
+      aprobadasSinCelebrar.forEach((c) => localStorage.setItem(`${PREFIX}celebrada:${c.id}`, "1"));
+      if (!dormida) {
+        window.setTimeout(() => {
+          lanzarConfetiPixelado(btnMascota);
+          sonarEfecto("celebrar");
+          saltar();
+          hablarTemporal(
+            `¡+100 XP! El entrevistador aprobó ${aprobadasSinCelebrar[0].titulo}. Descarga tu respaldo JSON para el celular.`,
+            "celebrate",
+            7000,
+          );
+        }, 900);
+      }
+    }
 
     // Reacción a inicio de Cronómetro
     document.addEventListener("click", (ev) => {

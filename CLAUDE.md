@@ -55,9 +55,12 @@ roadmap-dev/
 │   └── arquitectura.archify.json    ← especificación fuente congelada del mapa Archify
 ├── scripts/
 │   ├── generar-iconos.mjs           ← regenera íconos PWA desde el logo
-│   └── puente-entrega-local.mjs     ← integración solo-dev (localhost ↔ ../roadmap-practica/entregas)
+│   ├── puente-entrega-local.mjs     ← integración solo-dev (localhost ↔ ../roadmap-practica/entregas)
+│   └── evaluacion-esquema.mjs       ← valida el dictamen del evaluador antes de mostrarlo
+├── tests/                           ← node:test de la lógica, el puente, el esquema y el registro
 ├── src/
 │   ├── content.config.ts            ← colección de Starlight (no tocar)
+│   ├── data/clases.ts               ← REGISTRO ÚNICO de clases: estado, notas, repasos y aprobación
 │   ├── content/docs/                ← EL CURSO: cada .mdx es una página del sitio
 │   │   ├── index.mdx                ← Inicio: cómo funciona, plantilla y reglas
 │   │   ├── inicio/                  ← roadmap, recursos, progreso
@@ -67,6 +70,7 @@ roadmap-dev/
 │   │   └── aws/                     ← Bitácora de 5 líneas, flashcards y mini proyecto
 │   ├── components/                  ← Componentes interactivos propios (ver lista abajo)
 │   ├── scripts/
+│   │   ├── logica.ts                ← Lógica pura testeable: fechas, sábados, racha, respaldo JSON
 │   │   ├── gamificacion.ts          ← Racha reversible, XP, cola de sábados (1.º→2.º→+3), audio/confeti
 │   │   └── puenteLocal.ts           ← Cliente navegador del puente local seguro con auto-renovación CSRF
 │   ├── assets/                      ← logo
@@ -79,12 +83,12 @@ roadmap-dev/
 
 Qué va dónde:
 
-- **Clase nueva:** `src/content/docs/fase-N/clase-NN.mdx`, con `sidebar.order: NN`. El número de clase es correlativo en todo el curso (la siguiente es la 02).
+- **Clase nueva:** `src/content/docs/fase-N/clase-NN.mdx`, con `sidebar.order: NN`. El número de clase es correlativo en todo el curso: el siguiente es el que sigue al último de `src/data/clases.ts`.
 - **Proyecto de defensa o simulacro:** `src/content/docs/entrevistas/proyecto-NN.mdx`.
-- **Al agregar una clase:** súmala también a la tabla Markdown y a la prop `clases` de `<ProgresoLocal>` en `src/content/docs/inicio/progreso.mdx`, y al `index.mdx` de su fase.
+- **Al agregar una clase:** regístrala **solo** en `src/data/clases.ts` (con `total` igual a los ítems de su `<Checklist>`). El índice de la fase (`<ClasesDeFase>`), el tablero `<ProgresoLocal>`, la tabla `<RegistroOficial>` y el botón de Coach Clawd se generan desde ahí; `npm test` verifica que coincidan.
 - **Correcciones:**
-  - _En práctica local instantánea (`localhost:4321`):_ el evaluador escribe `../roadmap-practica/entregas/<id>/evaluacion.json` para mostrar el dictamen dentro de la misma tarjeta de la página sin ensuciar el repo público antes o durante intentos parciales.
-  - _En entrega oficial cerrada:_ se documenta además en `## Corrección` del `.mdx` y se actualizan nota, tiempo y próximo sábado en `inicio/progreso.mdx` vía pull request.
+  - _En práctica local instantánea (`localhost:4321`):_ el dictamen queda en `../roadmap-practica/entregas/<id>/evaluacion.json` y se muestra dentro de la misma tarjeta de la página sin ensuciar el repo público. Cada ítem lleva `ejercicioId` (id del `<Cronometro>`): con `0` o `1` la página agenda el repaso de sábado sola. El evaluador automático escribe un borrador que el puente valida antes de publicarlo.
+  - _En entrega oficial cerrada:_ se documenta además en `## Corrección` del `.mdx` y se actualizan estado, nota, tiempo, próximo sábado y `fechaAprobacion` en `src/data/clases.ts` vía pull request. Es la **única** forma de aprobar una clase.
 
 ## Plantilla de clase y sus reglas
 
@@ -107,17 +111,17 @@ La **Clase 00** es un diagnóstico en frío: lleva cronómetros individuales, `<
 ### Reglas inquebrantables del entrenamiento y la interfaz
 
 - **Sin IA para resolver y cero soluciones filtradas:** nunca escribas la solución de un ejercicio en ejemplos, `<TrazaEjecucion />`, `<MicroQuiz />`, `<Flashcards />` ni `<PistasClawd />`.
-- **Cero autocalificación:** Elvis no se puntúa a sí mismo ni marca rúbricas con spoilers. Toda evaluación `0–2` de código, papel y audios `.webm` la realiza el agente como entrevistador técnico estricto.
+- **Cero autocalificación:** Elvis no se puntúa a sí mismo ni marca rúbricas con spoilers. Toda evaluación `0–2` de código, papel y audios `.webm` la realiza el agente como entrevistador técnico estricto. Ningún componente puede ofrecer un control para que Elvis se ponga nota o se apruebe: las notas llegan por `evaluacion.json` y la aprobación por `src/data/clases.ts`.
 - **Gamificación 100% reversible:** todas las claves en `localStorage` usan el prefijo `roadmap-dev:` (para viajar en Exportar/Importar JSON y limpiarse con `reiniciarProgresoLocal()`, que también borra la base `IndexedDB` `roadmap-dev-voz`). Si una barra vale `0%`, usa `scaleX(0)` (nunca mínimos residuales como `0.04`).
 - **Repasos los sábados por la mañana (`1.º → 2.º → +3 sábados`):** todo ejercicio con `0` o `1` se repite desde cero tres sábados (primer sábado tras fallarlo → sábado siguiente → tres sábados después; si falla en un repaso, reinicia en etapa 1).
 - **Estándar UI/UX (`ui-ux-pro-max`):** cero emojis como íconos en componentes (solo SVG inline limpios `24×24`), objetivos táctiles `>= 44×44 px`, `cursor: pointer`, contraste WCAG AA/AAA en temas oscuro y claro, cero scroll horizontal en `375 px` y respeto a `prefers-reduced-motion`.
-- **Seguridad del puente local (`scripts/puente-entrega-local.mjs`):** vive solo en `astro:server:setup` durante `astro dev` (ausente en `dist/` / GitHub Pages), restringido a IP loopback (`127.0.0.1` / `::1`), cabecera `Host` local (anti-DNS rebinding), `Sec-Fetch-Site: same-origin`, `Origin` local, token CSRF efímero de 256 bits en RAM (`crypto.timingSafeEqual`) y escritura acotada a `../roadmap-practica/entregas/<claseId>/`.
+- **Seguridad del puente local (`scripts/puente-entrega-local.mjs`):** solo existe en `astro dev`, nunca en `dist/`. Sus barreras y el flujo del evaluador están descritos en [docs/estructura.md](docs/estructura.md#seguridad-de-la-conexión-entre-la-página-y-el-editor) y probados en `tests/puente.test.mjs`; si cambias una barrera, actualiza ambos.
 
 ## Flujo de trabajo con pull requests
 
 1. Elvis pide una clase nueva, mejora o corrección oficial.
 2. Creas una rama descriptiva (`clase-02-closures`, `correccion-clase-00`, `docs-...`) desde `main`.
-3. Corres formato, lint Markdown y build completo de Astro y corriges cualquier fallo.
+3. Corres `npm run check` (formato, lint Markdown, tests, tipos y build completo) y corriges cualquier fallo.
 4. Subes la rama y entregas el enlace de pull request con el resumen de cambios. El workflow `check.yml` vuelve a validarlo en GitHub.
 5. Elvis revisa y aprueba. **Nunca hagas push directo a `main` ni merge de un PR.**
 
@@ -125,7 +129,7 @@ La **Clase 00** es un diagnóstico en frío: lleva cronómetros individuales, `<
 
 - **Idioma:** español, tuteo, frases cortas y directas.
 - **Componentes de Starlight:** `Aside`, `Steps`, `Tabs`/`TabItem`, `Card`/`LinkCard`.
-- **Componentes propios en `src/components/`:** `Checklist`, `Cronometro`, `Respuesta`, `TrazaEjecucion`, `MicroQuiz`, `Calentamiento`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `PistasClawd`, `ProgresoLocal`, `GraficosProgreso`, `BannerMascotaHero` y `Mascota` (global vía `FooterConMascota`).
+- **Componentes propios en `src/components/`:** `Checklist`, `Cronometro`, `Respuesta`, `TrazaEjecucion`, `MicroQuiz`, `Calentamiento`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `PistasClawd`, `ProgresoLocal`, `GraficosProgreso`, `RegistroOficial`, `ClasesDeFase`, `BannerMascotaHero` y `Mascota` (global vía `FooterConMascota`).
 - **Enlaces internos:** absolutos con la base `/roadmap-dev/.../` y barra final (salvo archivos estáticos `.html` como `/roadmap-dev/arquitectura.html`).
 - **MDX:** las llaves `{ }` fuera de bloques de código se interpretan como expresiones JS; en prosa escríbelas siempre dentro de backticks.
 
@@ -136,7 +140,9 @@ npm install                       # instalar dependencias
 npm run dev                       # servidor local + puente al editor en http://localhost:4321/roadmap-dev/
 npm run build                     # construir en dist/ (incluye Pagefind, PWA y validación de enlaces)
 npm run preview                   # previsualizar el build estático
-npm run check                     # Prettier + markdownlint-cli2 + astro build
+npm run check                     # Prettier + markdownlint + tests + astro check + astro build
+npm test                          # node:test de tests/ (lógica, puente, esquema y registro)
+npm run typecheck                 # astro check (TypeScript estricto en .astro y .ts)
 npm run format                    # formatear con Prettier
 npm run lint:md                   # validar todos los .md y .mdx
 node scripts/generar-iconos.mjs   # regenerar íconos PWA tras cambiar el logo
@@ -146,4 +152,4 @@ npx -y node@22 ./node_modules/astro/bin/astro.mjs build
 
 ## Stack
 
-Astro 7 + Starlight 0.43 (MDX, Expressive Code y Pagefind), `astro-mermaid` + `mermaid`, `@vite-pwa/astro` (PWA offline), Tailwind CSS 4 (`@astrojs/starlight-tailwind`), `starlight-links-validator`, Prettier y `markdownlint-cli2`. Publicación en GitHub Pages (`withastro/action`).
+Astro 7 + Starlight 0.43 (MDX, Expressive Code y Pagefind), `astro-mermaid` + `mermaid` (solo `flowchart` y `timeline` se precargan offline), `@vite-pwa/astro` (PWA offline), Tailwind CSS 4 (`@astrojs/starlight-tailwind`), fuentes Inter y JetBrains Mono servidas por `@fontsource-variable` (sin Google Fonts), `starlight-links-validator`, `node:test`, `@astrojs/check`, Prettier y `markdownlint-cli2`. Publicación en GitHub Pages (`withastro/action`, acciones fijadas por SHA y actualizadas por Dependabot).

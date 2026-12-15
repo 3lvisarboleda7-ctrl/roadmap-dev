@@ -9,6 +9,7 @@ tableOfContents: false
 import { Aside } from "@astrojs/starlight/components";
 import BannerMascotaHero from "../../../components/BannerMascotaHero.astro";
 import ProgresoLocal from "../../../components/ProgresoLocal.astro";
+import RegistroOficial from "../../../components/RegistroOficial.astro";
 
 Aquí ves tu racha diaria, tu nivel de experiencia, tus indicadores en tiempo real, tu cola interactiva de repasos sabatinos y el registro oficial de correcciones del repositorio.
 
@@ -16,54 +17,9 @@ Aquí ves tu racha diaria, tu nivel de experiencia, tus indicadores en tiempo re
 
 ## Tablero de indicadores y avance
 
-Marca las casillas de entrega dentro de cada clase para ver subir tus barras y marca **"Aprobada"** cuando la corrección la apruebe.
+Marca las casillas de entrega dentro de cada clase para ver subir tus barras. La columna **Corrección oficial** solo cambia cuando el entrevistador aprueba la entrega en un pull request: tú nunca te calificas.
 
-<ProgresoLocal
-  fechaInicio="2026-12-19"
-  semanasTotales={29}
-  clases={[
-    {
-      id: "clase-00",
-      titulo: "Clase 00 · Diagnóstico",
-      href: "/diagnostico/clase-00/",
-      fase: "1 · Lógica y JavaScript puro",
-      total: 4,
-      estadoRepo: "Pendiente",
-    },
-    {
-      id: "clase-01",
-      titulo: "Clase 01 · Tipos, variables y scope",
-      href: "/fase-1/clase-01/",
-      fase: "1 · Lógica y JavaScript puro",
-      total: 8,
-      estadoRepo: "Pendiente",
-    },
-    {
-      id: "proyecto-01",
-      titulo: "Proyecto 01 · Buscador",
-      href: "/entrevistas/proyecto-01/",
-      fase: "Paralelo · Entrevistas",
-      total: 3,
-      estadoRepo: "Pendiente",
-    },
-    {
-      id: "proyecto-02",
-      titulo: "Proyecto 02 · ContextApp",
-      href: "/entrevistas/proyecto-02/",
-      fase: "Paralelo · Entrevistas",
-      total: 3,
-      estadoRepo: "Pendiente",
-    },
-    {
-      id: "pista-aws",
-      titulo: "Pista Cloud · 7 cursos y mini proyecto AWS",
-      href: "/aws/",
-      fase: "Paralelo · Cloud (AWS)",
-      total: 4,
-      estadoRepo: "Pendiente",
-    },
-  ]}
-/>
+<ProgresoLocal fechaInicio="2026-12-19" semanasTotales={29} />
 
 <Aside type="caution">
   Las casillas, tiempos, bitácoras AWS y repasos de sábado se guardan en el navegador (`localStorage`). Descarga un respaldo JSON después de cada sesión para conservarlo o importarlo en tu celular.
@@ -71,14 +27,8 @@ Marca las casillas de entrega dentro de cada clase para ver subir tus barras y m
 
 ## Registro oficial de correcciones
 
-Esta tabla vive en el repositorio y se actualiza mediante pull request en cada corrección con el tiempo real, la nota y el próximo repaso.
+Esta tabla se genera desde `src/data/clases.ts`, el registro único del curso, que el entrevistador actualiza mediante pull request en cada corrección con el tiempo real, la nota y el próximo repaso.
 
 **Regla de repasos (sábados por la mañana):** cada ejercicio con 0 o 1 se repite desde cero tres veces: el primer sábado después de fallarlo, el sábado siguiente y tres sábados después. Si fallas en un repaso, vuelves a empezar por el primero.
 
-| Clase                                                                  | Fase                   | Estado    | Tiempo usado | Nota | Próximo repaso (sábado) |
-| ---------------------------------------------------------------------- | ---------------------- | --------- | ------------ | ---- | ----------------------- |
-| [Clase 00 · Diagnóstico](/roadmap-dev/diagnostico/clase-00/)           | 1 · Lógica             | Pendiente |              |      |                         |
-| [Clase 01 · Tipos, variables y scope](/roadmap-dev/fase-1/clase-01/)   | 1 · Lógica             | Pendiente |              |      |                         |
-| [Proyecto 01 · Buscador](/roadmap-dev/entrevistas/proyecto-01/)        | Paralelo · Entrevistas | Pendiente |              |      |                         |
-| [Proyecto 02 · ContextApp](/roadmap-dev/entrevistas/proyecto-02/)      | Paralelo · Entrevistas | Pendiente |              |      |                         |
-| [Pista Cloud · 7 cursos y mini proyecto](/roadmap-dev/aws/)            | Paralelo · Cloud (AWS) | Pendiente |              |      |                         |
+<RegistroOficial />
