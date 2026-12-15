@@ -839,11 +839,17 @@ const payload = JSON.stringify({
         }
         if (!silencioso) {
           sonarEfecto("check");
-          btnSendEditor.textContent = '¡Ya está en tu editor! Dime en el chat: "Evalúame"';
+          btnSendEditor.textContent = '¡Enviado! Escríbeme en el chat: "Evalúame"';
           window.setTimeout(() => {
             btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
           }, 3200);
         }
+      } else if (!silencioso) {
+        sonarEfecto("repasar");
+        btnSendEditor.textContent = "Recarga la página (F5) para reconectar con el servidor";
+        window.setTimeout(() => {
+          btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+        }, 3200);
       }
     }
 
@@ -893,12 +899,13 @@ const payload = JSON.stringify({
       }
     });
 
-    async function cargarDictamenEntrevistador(notificarSiVacio = false) {
+    async function cargarDictamenEntrevistador(accionUsuario = false) {
       if (!cfg || !puenteActivo) return;
       const ev = await consultarEvaluacionLocal(cfg.proyectoId);
       if (!ev) {
-        if (notificarSiVacio) {
-          btnCheckEval.textContent = 'Pídeme en el chat: "Evalúa mi Proyecto"';
+        if (accionUsuario) {
+          sonarEfecto("repasar");
+          btnCheckEval.textContent = 'Aún sin evaluar · escríbeme "Evalúame" en el chat';
           window.setTimeout(() => {
             btnCheckEval.textContent = "Ver dictamen en esta página";
           }, 2800);
@@ -946,6 +953,17 @@ const payload = JSON.stringify({
         card.append(top, pOk, pFix);
         evalItems.appendChild(card);
       });
+
+      if (accionUsuario) {
+        sonarEfecto("pop");
+        btnCheckEval.textContent = `Dictamen actualizado (${ev.items.length} evaluada(s)) ↓`;
+        evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        window.setTimeout(() => {
+          btnCheckEval.textContent = "Actualizar dictamen en esta página";
+        }, 2400);
+      } else {
+        btnCheckEval.textContent = "Actualizar dictamen en esta página";
+      }
     }
 
     btnCheckEval.addEventListener("click", () => {

@@ -99,16 +99,27 @@ export async function enviarEntregaAlEditor(payload: {
     if (!est.conectado || !tokenMemoria) return { ok: false };
   }
 
-  try {
-    const resp = await fetch("/roadmap-dev/__puente-local/guardar/", {
+  async function intentarPost(): Promise<Response> {
+    return fetch("/roadmap-dev/__puente-local/guardar/", {
       method: "POST",
       credentials: "same-origin",
       headers: {
         "Content-Type": "application/json",
-        "X-Roadmap-Bridge-Token": tokenMemoria,
+        "X-Roadmap-Bridge-Token": tokenMemoria ?? "",
       },
       body: JSON.stringify(payload),
     });
+  }
+
+  try {
+    let resp = await intentarPost();
+    // Si el servidor local se reinició y rotó el token CSRF en RAM, renovarlo automáticamente y reintentar 1 vez
+    if (resp.status === 403) {
+      const nuevo = await consultarPuenteLocal(payload.claseId);
+      if (nuevo.conectado && tokenMemoria) {
+        resp = await intentarPost();
+      }
+    }
     if (!resp.ok) return { ok: false };
     const json = (await resp.json()) as {
       ok?: boolean;
