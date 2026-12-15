@@ -1,19 +1,27 @@
-# Revisa cada pull request antes del merge: formato, Markdown, enlaces y build.
+# Revisa cada pull request antes del merge: formato, Markdown, tests, tipos, enlaces y build.
 name: Revisar pull request
 
 on:
   pull_request:
     branches: [main]
+  # También en main, para que la protección de rama tenga un estado contra el cual comparar
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+
+# Un PR que recibe varios commits seguidos solo revisa el último
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .nvmrc
           cache: npm
