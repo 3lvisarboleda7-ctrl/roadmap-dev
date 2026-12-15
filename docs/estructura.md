@@ -1,6 +1,6 @@
-# Estructura del proyecto y flujo de trabajo
+# Estructura del proyecto, seguridad local y flujo de trabajo
 
-El curso es un proyecto de código. Las clases viven como archivos `.mdx` en `src/content/docs/`, se actualizan mediante pull requests, y GitHub Actions publica el sitio en GitHub Pages con cada merge a `main`.
+El curso es un proyecto de código. Las clases viven como archivos `.mdx` en `src/content/docs/`, se actualizan mediante pull requests en este repositorio público, y GitHub Actions publica el sitio estático en GitHub Pages con cada merge a `main`. Las soluciones, grabaciones de voz y entregas de Elvis viven aparte en su repositorio privado hermano `../roadmap-practica`.
 
 > **Diagrama interactivo completo (Archify):** disponible en `public/arquitectura.html` (especificación fuente en `docs/arquitectura.archify.json`) y publicado en `/roadmap-dev/arquitectura.html`.
 
@@ -8,53 +8,69 @@ El curso es un proyecto de código. Las clases viven como archivos `.mdx` en `sr
 
 ```mermaid
 flowchart TD
-    A[Pides una clase nueva o un cambio] --> B[Claude Code edita los Markdown en el repo]
-    B --> C[Abre un pull request en GitHub]
-    C --> D[Revisas la vista previa y apruebas]
-    D --> E[Merge a main]
-    E --> F[GitHub Actions construye el sitio con Starlight]
-    F --> G[GitHub Pages lo publica]
-    G --> H[Ves la clase actualizada en el celular o la PC]
-    H --> A
+    A[Pides una clase nueva o mejora] --> B[Agente crea rama y edita MDX siguiendo templates/clase.mdx]
+    B --> C[Valida Prettier, markdownlint, enlaces y build PWA]
+    C --> D[Abre pull request en GitHub]
+    D --> E[Revisas y apruebas con Merge a main]
+    E --> F[GitHub Actions construye y despliega en GitHub Pages]
+    F --> G[Estudias en PC con puente al editor o en el celular offline]
 ```
 
-## Flujo de una entrega
+## Flujo de práctica y evaluación (cero autocalificación)
+
+Elvis nunca se autocalifica. Existen dos modos complementarios según desde dónde estudies:
 
 ```mermaid
 flowchart LR
-    A[Resuelves en papel o en VS Code, sin IA] --> B[Marcas la lista de entrega en la clase]
-    B --> C[Envías código, tiempos y fotos en el chat]
-    C --> D[Claude corrige como entrevistador]
-    D --> E[PR con la corrección y la nota en Progreso]
-    E --> F[Ejercicios con 0 o 1 van al repaso del sábado]
+    subgraph PC["Modo PC local (localhost:4321 + astro dev)"]
+        A1[Grabas voz .webm o escribes código en roadmap-practica] --> B1[Puente local seguro guarda en roadmap-practica/entregas/]
+        B1 --> C1[Evaluador incremental escucha solo el audio nuevo o corre node --test]
+        C1 --> D1[Escribe evaluacion.json y muestra el Dictamen dentro de tu página]
+    end
+    subgraph Oficial["Cierre oficial de clase o proyecto"]
+        D1 --> E1[Skill registrar-correccion abre PR con nota 0-2 en Corrección y Progreso]
+        E1 --> F1[Ejercicios con 0 o 1 entran al ciclo 1.º → 2.º → +3 sábados]
+    end
 ```
 
-## Carpetas
+- **En tu PC (`http://localhost:4321/roadmap-dev/`):** el servidor de desarrollo detecta `../roadmap-practica`, oculta cualquier botón de copiar/pegar, guarda automáticamente tus audios `.webm`, transcripciones `es-PE` y tiempos en `roadmap-practica/entregas/<id>/`, y dispara en segundo plano la evaluación incremental (~10–15 s) que aparece en vivo dentro de `<SimuladorEntrevista />` y `<ReporteEntrega />`.
+- **En el celular / otra red (`github.io`):** funciona como PWA estática 100% aislada de tu PC (trazas de memoria, comparador de predicciones, cronómetros, bitácora AWS y respaldo JSON).
 
-| Ruta                                   | Qué contiene                                                                                                                                                                                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/content/docs/index.mdx`           | Inicio: cómo funciona, plantilla de cada clase y reglas del entrenamiento                                                                                                                                                                                           |
-| `src/content/docs/inicio/`             | Roadmap, webs y repositorios de apoyo, tabla de progreso                                                                                                                                                                                                            |
-| `src/content/docs/diagnostico/`        | Clase 00 · Diagnóstico                                                                                                                                                                                                                                              |
-| `src/content/docs/fase-1/` … `fase-6/` | `index.mdx` con el resumen de la fase y una `clase-NN.mdx` por clase                                                                                                                                                                                                |
-| `src/content/docs/entrevistas/`        | Pista paralela de entrevistas: simulacros y proyectos de defensa (Proyectos 01 y 02)                                                                                                                                                                                |
-| `src/content/docs/aws/`                | Pista paralela cloud: cursos de AWS y mini proyecto                                                                                                                                                                                                                 |
-| `src/components/`                      | `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`, `Calentamiento`, `TrazaEjecucion`, `MicroQuiz`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `Mascota`, `BannerMascotaHero`, `GraficosProgreso` y `PistasClawd` |
-| `src/scripts/gamificacion.ts`          | Motor compartido de racha reversible, cola de repasos de sábado (`1.º → 2.º → +3 sábados`), niveles XP, efectos Web Audio y confeti pixelado                                                                                                                        |
-| `public/arquitectura.html`             | Visor interactivo de arquitectura generado y validado con Archify                                                                                                                                                                                                   |
-| `templates/clase.mdx`                  | Plantilla para cada clase nueva (no se publica)                                                                                                                                                                                                                     |
-| `docs/`                                | Documentación del proyecto (no se publica)                                                                                                                                                                                                                          |
-| `public/`                              | Favicon e íconos de la app instalable                                                                                                                                                                                                                               |
-| `.github/workflows/`                   | `check.yml` revisa cada PR; `deploy.yml` publica con cada merge a `main`                                                                                                                                                                                            |
-| `CLAUDE.md`                            | Memoria del proyecto para Claude Code: objetivo, reglas y convenciones                                                                                                                                                                                              |
+## Seguridad de la conexión entre la página y el editor
+
+1. **Aislamiento total en producción (`github.io`):** el puente [scripts/puente-entrega-local.mjs](../scripts/puente-entrega-local.mjs) solo se registra en el hook `astro:server:setup` durante `astro dev`. El build publicado en GitHub Pages es 100% estático y no expone ningún endpoint ni clave.
+2. **Cinco barreras en `localhost:4321`:**
+   - **Socket loopback exclusivo:** rechaza cualquier IP distinta de `127.0.0.1` o `::1` (nadie en la misma red Wi-Fi puede conectarse).
+   - **Protección anti-DNS Rebinding:** valida que la cabecera `Host` sea estrictamente `localhost:4321` o `127.0.0.1:4321`.
+   - **Aislamiento Same-Origin:** exige `Sec-Fetch-Site: same-origin`, `Origin` local y `Content-Type: application/json`, sin emitir `Access-Control-Allow-Origin`.
+   - **Token CSRF efímero de 256 bits:** generado con `crypto.randomBytes(32)` solo en RAM (jamás guardado en `localStorage` ni en disco), verificado con `crypto.timingSafeEqual` y renovado transparentemente si el servidor local se reinicia.
+   - **Sandbox de rutas y archivos inertes:** valida `claseId` con `/^[a-z0-9-]{2,40}$/` y `path.resolve` para escribir únicamente `.md`, `.json` y `.webm` dentro de `../roadmap-practica/entregas/`, y los tokens internos de Antigravity (`ConversationService`) nunca salen del proceso Node.
+3. **Blindaje contra XSS y fugas al repo público:** todo el DOM dinámico usa `.textContent`, la importación de respaldos JSON aplica lista blanca de claves + límite de `512 KB` + `sanitizarRutaInterna()` (bloqueando esquemas `javascript:`), y `.gitignore` bloquea `*.webm`, `progreso-roadmap-*.json` y `roadmap-practica/`.
+
+## Carpetas y archivos clave
+
+| Ruta                                    | Qué contiene                                                                                                                                                                                                                                                                            |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/content/docs/index.mdx`            | Inicio: cómo funciona, plantilla de clase y reglas del entrenamiento                                                                                                                                                                                                                    |
+| `src/content/docs/inicio/`              | `roadmap.mdx` (plan unificado con pistas paralelas), `recursos.mdx` y `progreso.mdx`                                                                                                                                                                                                    |
+| `src/content/docs/diagnostico/`         | `clase-00.mdx` · Diagnóstico en frío                                                                                                                                                                                                                                                    |
+| `src/content/docs/fase-1/` … `fase-6/`  | `index.mdx` (resumen + pistas paralelas de la fase) y `clase-NN.mdx`                                                                                                                                                                                                                    |
+| `src/content/docs/entrevistas/`         | Defensa de proyectos reales (`proyecto-01.mdx`, `proyecto-02.mdx`) con simulador de voz                                                                                                                                                                                                 |
+| `src/content/docs/aws/`                 | Bitácora interactiva de 5 líneas para los 7 cursos, flashcards y mini proyecto por eventos                                                                                                                                                                                              |
+| `src/components/`                       | `Checklist`, `Cronometro`, `Respuesta`, `TrazaEjecucion`, `MicroQuiz`, `Calentamiento`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `PistasClawd`, `ProgresoLocal`, `GraficosProgreso`, `BannerMascotaHero`, `Mascota` y `FooterConMascota` |
+| `src/scripts/gamificacion.ts`           | Motor de racha reversible, niveles XP, cola de repasos de sábado (`1.º → 2.º → +3`), sintetizador Web Audio y confeti pixelado                                                                                                                                                          |
+| `src/scripts/puenteLocal.ts`            | Cliente navegador del puente local seguro con auto-renovación CSRF y sondeo de dictámenes                                                                                                                                                                                               |
+| `scripts/puente-entrega-local.mjs`      | Integración `astro dev` que sincroniza entregas con `../roadmap-practica/entregas/` y lanza el evaluador incremental                                                                                                                                                                    |
+| `public/arquitectura.html`              | Visor interactivo standalone generado desde `docs/arquitectura.archify.json`                                                                                                                                                                                                            |
+| `templates/clase.mdx`                   | Plantilla base para toda clase nueva (no se publica)                                                                                                                                                                                                                                    |
+| `.agents/skills/` y `.claude/commands/` | Automatizaciones `nueva-clase` y `registrar-correccion`                                                                                                                                                                                                                                 |
+| `.github/workflows/`                    | `check.yml` revisa cada PR; `deploy.yml` publica en GitHub Pages con cada merge a `main`                                                                                                                                                                                                |
 
 ## Cómo se arma el menú lateral
 
-El menú se define en `astro.config.mjs`. Inicio y Diagnóstico tienen páginas fijas; cada fase y cada pista paralela se llena sola con los archivos de su carpeta, ordenados por `sidebar.order` en el frontmatter. El `index.mdx` de cada carpeta usa `order: 0` para quedar primero.
+El menú se define en `astro.config.mjs`. `Inicio` y `Diagnóstico` tienen páginas fijas; cada fase y cada pista paralela se autogenera con los archivos de su carpeta ordenados por `sidebar.order` (`order: 0` para el `index.mdx` de resumen).
 
-## Progreso
+## Dos capas de progreso
 
-Hay dos registros:
-
-- **Tabla "Registro de clases"** en `inicio/progreso.mdx`: vive en el repo y Claude la actualiza con la nota, el tiempo y el próximo repaso en cada corrección.
-- **"Tu avance en este dispositivo"**: lee las casillas de la lista de entrega de cada clase desde `localStorage`. Es por navegador, pero incluye botones para **exportar e importar un archivo JSON** y sincronizar el celular con la PC.
+- **Registro oficial en `inicio/progreso.mdx`:** vive en el repositorio y se actualiza mediante pull request en cada corrección oficial con nota, tiempo empleado y próximo sábado de repaso.
+- **Avance interactivo del dispositivo (`localStorage` + `IndexedDB`):** guarda casillas, cronómetros, predicciones, bitácoras AWS, cola de sábados y tomas de voz, con botones para **Exportar / Importar JSON** entre PC y celular y **Reiniciar datos locales** a cero antes del inicio oficial.

@@ -1,20 +1,20 @@
 # CLAUDE.md · Roadmap fullstack de Elvis
 
-Memoria del proyecto para Claude Code. Léela completa antes de cualquier cambio.
+Memoria del proyecto para Antigravity y Claude Code. Léela completa antes de cualquier cambio.
 
 ## Objetivo
 
-Este repositorio **es el curso**: un cuaderno de entrenamiento fullstack que se publica como sitio web (Astro Starlight) para leerlo en el celular o en la PC.
+Este repositorio público **es el curso**: un cuaderno interactivo de entrenamiento fullstack que se publica como sitio web y PWA offline (Astro Starlight) para leerlo en el celular o entrenarlo conectado al editor en la PC.
 
-- **Meta de Elvis:** llegar a entrevistas técnicas de desarrollador fullstack resolviendo sin IA, con su cabeza, en papel y con cronómetro.
-- **Rol de Claude:** escribir y actualizar las clases, y registrar las correcciones. Claude enseña y corrige, pero **nunca entrega soluciones antes del intento** de Elvis.
-- **Lo que NO va en este repo:** las soluciones de Elvis. Su código de práctica (`clase-01/ejercicios.js`, fotos de papel, etc.) vive en su repositorio privado aparte: `https://github.com/3lvisarboleda7-ctrl/roadmap-practica`. Aquí solo hay enunciados, explicaciones, tests de ejemplo y el registro de correcciones.
+- **Meta de Elvis:** llegar a entrevistas técnicas de desarrollador fullstack resolviendo sin IA, con su cabeza, en papel, en voz alta y con cronómetro.
+- **Rol del agente (Antigravity / Claude):** escribir y actualizar las clases, actuar como entrevistador técnico estricto al evaluar código, papel y grabaciones de voz, y registrar las correcciones. **Nunca entrega soluciones antes del intento** de Elvis, y **Elvis nunca se autocalifica**.
+- **Lo que NO va en este repo público:** las soluciones, audios `.webm` ni respaldos personales de Elvis. Su código de práctica (`clase-01/ejercicios.js`), entregas locales (`entregas/<id>/`) y fotos de papel viven en su repositorio **privado** hermano (`../roadmap-practica` → `https://github.com/3lvisarboleda7-ctrl/roadmap-practica`).
 - Elvis estudia Ingeniería de Sistemas en Lima, Perú. Todo el contenido va en **español**.
-- Inicia el sábado 19 de diciembre de 2026.
+- Fecha oficial de inicio del entrenamiento: **sábado 19 de diciembre de 2026 (`2026-12-19`)**.
 
 ## Roadmap
 
-Siete fases en unas **29 semanas**, a unas **10 horas por semana**, con dos pistas en paralelo.
+Siete fases en unas **29 semanas**, a unas **10 horas por semana**, con las dos pistas paralelas (**Entrevistas** y **Cloud AWS**) integradas dentro de cada clase para que nada quede suelto.
 
 | Fase                                 | Semanas        | Carpeta en `src/content/docs/` |
 | ------------------------------------ | -------------- | ------------------------------ |
@@ -25,124 +25,125 @@ Siete fases en unas **29 semanas**, a unas **10 horas por semana**, con dos pist
 | 4. Backend y bases de datos          | 16–21          | `fase-4/`                      |
 | 5. React sin plantillas              | 22–25          | `fase-5/`                      |
 | 6. Integración profesional           | 26–29          | `fase-6/`                      |
-| Paralelo · Entrevistas               | todo el camino | `entrevistas/`                 |
-| Paralelo · Cloud (AWS)               | 1–2 h/semana   | `aws/`                         |
+| Paralelo integrado · Entrevistas     | todo el camino | `entrevistas/`                 |
+| Paralelo integrado · Cloud (AWS)     | 1–2 h/semana   | `aws/`                         |
 
-Los temas y mini proyectos de cada fase están en `src/content/docs/inicio/roadmap.mdx` y en el `index.mdx` de cada carpeta. Esa tabla es la fuente de verdad: si cambia el plan, se cambia ahí primero.
+El mapa unificado fase por fase está en `src/content/docs/inicio/roadmap.mdx` y en el `index.mdx` de cada carpeta. Esa tabla es la fuente de verdad: si cambia el plan, se cambia ahí primero.
 
 Decisiones ya tomadas (no las reabras sin que Elvis lo pida):
 
-- Fase 1: tests con `node:test` desde el inicio y 3 "predice la salida" por clase.
+- Fase 1: tests con `node:test` desde el inicio y ejercicios de "predice la salida" en papel por bloque.
 - Fase 2: lista fija de unos 60 problemas del NeetCode 150, por patrón.
 - Fase 4: un solo proyecto, el buscador desde cero (índice invertido, TF-IDF, similitud coseno) como API REST con auth, validación y tests.
 - Fase 5: tres ejercicios cortos antes del proyecto (formulario controlado, `useFetch`, estado elevado).
 - Git básico desde la semana 1; Git avanzado en la fase 6.
-- Entrevistas: un simulacro por semana y, una vez por fase, arreglar un programa roto solo con el depurador.
-- AWS: primero los 7 cursos asignados en su trabajo, en orden; el despliegue real llega en la fase 6.
+- Entrevistas: integrada en cada clase; defensa de `Proyecto 01 · Buscador` y `Proyecto 02 · ContextApp`, un simulacro por semana y, una vez por fase, arreglar un programa roto solo con el depurador.
+- AWS: integrada en cada clase; primero los 7 cursos asignados en su trabajo en orden (resumidos en 5 líneas sin mirar en `<BitacoraAWS />`), luego Cloud Practitioner Essentials, mini proyecto `S3 → EventBridge → Lambda → SNS/SES`, mapeo RDS/S3 en Fase 4 y despliegue real con alarma de presupuesto en Fase 6.
 
 ## Estructura de carpetas
 
 ```text
 roadmap-dev/
-├── CLAUDE.md                   ← esta memoria
-├── README.md                   ← qué es, cómo correrlo y publicarlo
-├── astro.config.mjs            ← Starlight, menú lateral, Mermaid, PWA, Tailwind, usuario de GitHub
+├── CLAUDE.md                        ← esta memoria
+├── README.md                        ← qué es, cómo correrlo y publicarlo
+├── astro.config.mjs                 ← Starlight, menú, Mermaid, PWA, Tailwind, puente local dev
 ├── package.json
 ├── templates/
-│   └── clase.mdx               ← plantilla de clase: cópiala para cada clase nueva
+│   └── clase.mdx                    ← plantilla obligatoria para cada clase nueva
 ├── docs/
-│   └── estructura.md           ← estructura y flujo de trabajo, con diagrama
+│   ├── estructura.md                ← arquitectura, puente local seguro y flujos con diagramas
+│   └── arquitectura.archify.json    ← especificación fuente congelada del mapa Archify
+├── scripts/
+│   ├── generar-iconos.mjs           ← regenera íconos PWA desde el logo
+│   └── puente-entrega-local.mjs     ← integración solo-dev (localhost ↔ ../roadmap-practica/entregas)
 ├── src/
-│   ├── content.config.ts       ← colección de Starlight (no tocar)
-│   ├── content/docs/           ← EL CURSO: cada .mdx es una página del sitio
-│   │   ├── index.mdx           ← Inicio: cómo funciona, plantilla y reglas
-│   │   ├── inicio/             ← roadmap, webs y repos de apoyo, progreso
-│   │   ├── diagnostico/        ← Clase 00
-│   │   ├── fase-1/ … fase-6/   ← index.mdx (resumen) + clase-NN.mdx
-│   │   ├── entrevistas/        ← pista paralela: simulacros y proyectos de defensa
-│   │   └── aws/                ← pista paralela cloud
-│   ├── components/             ← Checklist, Cronometro, Respuesta, TrazaEjecucion, MicroQuiz, Calentamiento, MisionParalela, ReporteEntrega, SimuladorEntrevista, BitacoraAWS, Flashcards, Mascota, ProgresoLocal
-│   ├── assets/                 ← logo
-│   └── styles/global.css       ← Tailwind + estilos propios
-├── public/                     ← favicon e íconos de la PWA
-├── scripts/generar-iconos.mjs  ← regenera los íconos desde el logo
-├── .agents/skills/             ← skills del workspace para Antigravity (nueva-clase, registrar-correccion)
-├── .claude/commands/           ← comandos equivalentes para Claude Code
-└── .github/workflows/          ← check.yml (cada PR) y deploy.yml (cada merge a main)
+│   ├── content.config.ts            ← colección de Starlight (no tocar)
+│   ├── content/docs/                ← EL CURSO: cada .mdx es una página del sitio
+│   │   ├── index.mdx                ← Inicio: cómo funciona, plantilla y reglas
+│   │   ├── inicio/                  ← roadmap, recursos, progreso
+│   │   ├── diagnostico/             ← Clase 00 (en frío: sin diagramas, pistas ni respuestas)
+│   │   ├── fase-1/ … fase-6/        ← index.mdx (resumen + paralelo) + clase-NN.mdx
+│   │   ├── entrevistas/             ← Proyectos 01 y 02 con simulador de voz a ciegas
+│   │   └── aws/                     ← Bitácora de 5 líneas, flashcards y mini proyecto
+│   ├── components/                  ← Componentes interactivos propios (ver lista abajo)
+│   ├── scripts/
+│   │   ├── gamificacion.ts          ← Racha reversible, XP, cola de sábados (1.º→2.º→+3), audio/confeti
+│   │   └── puenteLocal.ts           ← Cliente navegador del puente local seguro con auto-renovación CSRF
+│   ├── assets/                      ← logo
+│   └── styles/global.css            ← Design system (Inter + JetBrains Mono, WCAG AA/AAA claro/oscuro)
+├── public/                          ← favicon, íconos PWA y visor standalone arquitectura.html
+├── .agents/skills/                  ← skills para Antigravity (nueva-clase, registrar-correccion)
+├── .claude/commands/                ← comandos equivalentes para Claude Code
+└── .github/workflows/               ← check.yml (cada PR) y deploy.yml (cada merge a main)
 ```
 
 Qué va dónde:
 
 - **Clase nueva:** `src/content/docs/fase-N/clase-NN.mdx`, con `sidebar.order: NN`. El número de clase es correlativo en todo el curso (la siguiente es la 02).
 - **Proyecto de defensa o simulacro:** `src/content/docs/entrevistas/proyecto-NN.mdx`.
-- **Al agregar una clase:** súmala también a la tabla "Registro de clases" y a la lista `clases` de `<ProgresoLocal>` en `inicio/progreso.mdx`, y al índice de su fase.
-- **Correcciones:** en la sección `## Corrección` de la clase, y la nota, el tiempo y el próximo repaso en la tabla de `inicio/progreso.mdx`.
+- **Al agregar una clase:** súmala también a la tabla Markdown y a la prop `clases` de `<ProgresoLocal>` en `src/content/docs/inicio/progreso.mdx`, y al `index.mdx` de su fase.
+- **Correcciones:**
+  - _En práctica local instantánea (`localhost:4321`):_ el evaluador escribe `../roadmap-practica/entregas/<id>/evaluacion.json` para mostrar el dictamen dentro de la misma tarjeta de la página sin ensuciar el repo público antes o durante intentos parciales.
+  - _En entrega oficial cerrada:_ se documenta además en `## Corrección` del `.mdx` y se actualizan nota, tiempo y próximo sábado en `inicio/progreso.mdx` vía pull request.
 
 ## Plantilla de clase y sus reglas
 
 Toda clase desde la 01 sigue `templates/clase.mdx`, en este orden:
 
-1. **Introducción:** historia o dato curioso que explique por qué funciona así y por qué lo preguntan en entrevistas. Diagrama Mermaid (por ejemplo, `timeline`) si hay fechas o etapas.
-2. **Calentamiento (10 min):** `<Calentamiento />` conectado a la cola de repasos de sábado para rehacer desde cero un problema pendiente (o la sugerencia de la clase si la cola está limpia).
-3. **Antes de empezar:** cómo se trabaja la clase, fuentes libres que usa, carpeta de ejercicios con `node:test` (solo se dan los tests del primer ejercicio propio) y lo de Git si aplica.
+1. **Introducción:** historia o dato curioso que explique por qué funciona así y por qué sale en entrevistas. Diagrama Mermaid (por ejemplo, `timeline`) si hay fechas o etapas.
+2. **Calentamiento (10 min):** `<Calentamiento idCrono="cNN-calentamiento" sugerencia="..." />`, que prioriza automáticamente el ejercicio más urgente de la cola de repasos de sábado.
+3. **Antes de empezar:** cómo se trabaja la clase, fuentes libres, carpeta de ejercicios con `node:test` (solo se dan los tests del primer ejercicio propio) y Git si aplica.
 4. **Un bloque por concepto** (`## Bloque N · Concepto`), cada uno con, en este orden:
-   - **Concepto:** una idea por párrafo, diagrama Mermaid y/o `<TrazaEjecucion />` (visualizador paso a paso de Stack/Heap/Hoisting puramente conceptual, jamás con soluciones de ejercicios), ejemplo de código comentado, `> **En resumen:**` al final.
-   - **Predice la salida:** fragmento corto para resolver en papel. La respuesta va dentro de `<Respuesta id="..." esperado="...">` (con comparador línea por línea sin autocompletado), **ejecutada antes con `node`** para que sea exacta, con una o dos líneas de por qué. Puede ir seguida de un `<MicroQuiz />` conceptual breve.
-   - **Ejercicios:** primero **fuentes libres** (javascript.info en español, Exercism, Eloquent JavaScript, Codewars) con enlace directo comprobado y tiempo; después los **propios**, con `<Cronometro id="..." />` persistente y tests de `node:test`.
-5. **Cierre:** ejercicios que mezclan los conceptos de la clase.
-6. **Pistas paralelas de esta semana:** `<MisionParalela />` integrando dentro de la clase la tarea concreta de **Entrevistas** y el curso/hito de **Cloud (AWS)** de esa semana (con estado sincronizado en vivo desde `localStorage`) para que ninguna pista paralela quede suelta.
-7. **Entrega:** chat con el nombre de la clase; fotos del papel, una por hoja, con clase, bloque y ejercicio escritos arriba, enviadas en el chat principal con Claude; `<Checklist id="clase-NN">` y `<ReporteEntrega />` para copiar tiempos y pistas en un clic.
-8. **Corrección:** "Pendiente de tu entrega." hasta que Elvis entregue, seguido de `<PistasClawd />` con pistas graduadas socráticas (cero código de solución).
+   - **Concepto:** una idea por párrafo, diagrama Mermaid y/o `<TrazaEjecucion />` (visualizador paso a paso de Stack/Heap/Hoisting exclusivamente sobre código conceptual, **jamás** sobre soluciones de ejercicios), ejemplo comentado y `> **En resumen:**`.
+   - **Predice la salida:** fragmento corto para resolver en papel, seguido de `<Respuesta id="..." esperado={"..."}>` (comparador línea por línea sin autocompletado, verificado antes ejecutándolo con `node`), más explicación breve y `<MicroQuiz />` conceptual opcional.
+   - **Ejercicios:** primero **fuentes libres** comprobadas con enlace directo y tiempo; después los **propios**, cada uno con su `<Cronometro id="..." />` persistente y tests de `node:test`.
+5. **Cierre:** ejercicios que mezclan varios conceptos de la clase.
+6. **Pistas paralelas de esta semana:** sección `## Pistas paralelas de esta semana` con `<MisionParalela />` conectando el bloque exacto de **Entrevistas** y el curso/hito de **Cloud (AWS)** que tocan esa semana según `inicio/roadmap.mdx` (con progreso leído en vivo desde `localStorage`).
+7. **Entrega:** `<Checklist id="clase-NN">` y `<ReporteEntrega />` (que en `localhost` detecta el código en `roadmap-practica` y envía/evalúa directo en la página sin botones de copiar, y en móvil ofrece empaquetado portátil).
+8. **Corrección:** `"Pendiente de tu entrega."` hasta la corrección oficial, seguido de `<PistasClawd />` con pistas socráticas graduadas (`pista1`, `pista2`, cero código regalado).
 
-La Clase 00 es un diagnóstico: misma forma, pero mide en vez de enseñar, y no lleva diagramas ni respuestas (darían pistas).
+La **Clase 00** es un diagnóstico en frío: lleva cronómetros individuales, `<MisionParalela />`, `<ReporteEntrega pedirCodigo={false} />` y `<PistasClawd modo="diagnostico" />`, pero **no lleva diagramas, pistas ni respuestas**.
 
-### Reglas del entrenamiento (respetarlas al escribir)
+### Reglas inquebrantables del entrenamiento y la interfaz
 
-- **Sin IA para resolver:** Claude nunca escribe la solución de un ejercicio en el repo, ni en ejemplos, diagramas o "pistas" que la regalen. El concepto enseña la idea; el ejercicio lo resuelve Elvis. La solución completa solo llega en la corrección, después de su intento, y si él pide pistas se dan graduadas ("pista 1", "pista 2"…).
-- **La única respuesta visible es la de "Predice la salida"**, y siempre dentro de `<Respuesta>`.
-- **Papel** para las predicciones y una vez por semana para simular entrevista; **siempre con cronómetro**: cada ejercicio lleva su tiempo límite.
-- **Calentamiento de 10 minutos** al empezar cada clase.
-- **Repasos los sábados por la mañana:** cada ejercicio fallado se repite el primer sábado después de fallarlo, el sábado siguiente y tres sábados después. Si falla en un repaso, se reinicia.
-- **Fuentes libres primero**, luego ejercicios propios. Abrir cada enlace antes de ponerlo; si no se pudo comprobar, no se pone.
-- **Un solo lenguaje para el stack:** JavaScript y luego TypeScript. Python solo para comparar en el proyecto del buscador.
-- **"No lo sé" es una respuesta válida.**
-- Duración realista: suma los tiempos de los ejercicios y ponla al inicio de la clase.
+- **Sin IA para resolver y cero soluciones filtradas:** nunca escribas la solución de un ejercicio en ejemplos, `<TrazaEjecucion />`, `<MicroQuiz />`, `<Flashcards />` ni `<PistasClawd />`.
+- **Cero autocalificación:** Elvis no se puntúa a sí mismo ni marca rúbricas con spoilers. Toda evaluación `0–2` de código, papel y audios `.webm` la realiza el agente como entrevistador técnico estricto.
+- **Gamificación 100% reversible:** todas las claves en `localStorage` usan el prefijo `roadmap-dev:` (para viajar en Exportar/Importar JSON y limpiarse con `reiniciarProgresoLocal()`, que también borra la base `IndexedDB` `roadmap-dev-voz`). Si una barra vale `0%`, usa `scaleX(0)` (nunca mínimos residuales como `0.04`).
+- **Repasos los sábados por la mañana (`1.º → 2.º → +3 sábados`):** todo ejercicio con `0` o `1` se repite desde cero tres sábados (primer sábado tras fallarlo → sábado siguiente → tres sábados después; si falla en un repaso, reinicia en etapa 1).
+- **Estándar UI/UX (`ui-ux-pro-max`):** cero emojis como íconos en componentes (solo SVG inline limpios `24×24`), objetivos táctiles `>= 44×44 px`, `cursor: pointer`, contraste WCAG AA/AAA en temas oscuro y claro, cero scroll horizontal en `375 px` y respeto a `prefers-reduced-motion`.
+- **Seguridad del puente local (`scripts/puente-entrega-local.mjs`):** vive solo en `astro:server:setup` durante `astro dev` (ausente en `dist/` / GitHub Pages), restringido a IP loopback (`127.0.0.1` / `::1`), cabecera `Host` local (anti-DNS rebinding), `Sec-Fetch-Site: same-origin`, `Origin` local, token CSRF efímero de 256 bits en RAM (`crypto.timingSafeEqual`) y escritura acotada a `../roadmap-practica/entregas/<claseId>/`.
 
 ## Flujo de trabajo con pull requests
 
-1. Elvis pide una clase nueva o un cambio.
-2. Claude crea una rama (`clase-02-closures`, `fix-clase-01-enlace`, `correccion-clase-00`…) y edita los `.mdx`.
-3. Claude corre `npm run check` y arregla todo lo que falle.
-4. Claude abre un pull request con un resumen de qué cambió en cada clase. El workflow `check.yml` vuelve a revisarlo.
-5. Elvis revisa y aprueba. **Nada se publica sin su OK.**
-6. Con el merge a `main`, `deploy.yml` construye y publica en GitHub Pages.
+1. Elvis pide una clase nueva, mejora o corrección oficial.
+2. Creas una rama descriptiva (`clase-02-closures`, `correccion-clase-00`, `docs-...`) desde `main`.
+3. Corres formato, lint Markdown y build completo de Astro y corriges cualquier fallo.
+4. Subes la rama y entregas el enlace de pull request con el resumen de cambios. El workflow `check.yml` vuelve a validarlo en GitHub.
+5. Elvis revisa y aprueba. **Nunca hagas push directo a `main` ni merge de un PR.**
 
-Nunca hagas push directo a `main` ni merge de un PR: eso lo hace Elvis.
+## Convenciones de estilo y componentes
 
-## Convenciones de estilo
-
-- **Idioma:** español, tuteo, frases cortas y claras. Términos técnicos en inglés cuando así se usan (closure, hoisting, scope), explicados la primera vez.
-- **Encabezados:** `## Bloque N · Concepto`, `### Predice la salida (en papel, N min)`, `### Ejercicios`. Títulos de clase: `Clase NN · Tema`.
-- **Formato de ejercicio:** `- [Nombre](enlace) · sitio · N min` para fuentes libres; `- **nombreFuncion (N min).** enunciado` para los propios.
-- **Diagramas:** siempre Mermaid en un bloque ` ```mermaid `. Nada de imágenes de diagramas.
-- **Componentes de Starlight** (de `@astrojs/starlight/components`): `Aside` para notas y advertencias, `Steps` para pasos, `Tabs`/`TabItem` para variantes, `Card`/`LinkCard` para accesos. Propios: `Respuesta`, `Checklist`, `ProgresoLocal`, `Cronometro`, `Mascota` (global vía `FooterConMascota`).
-- **Enlaces internos:** absolutos con la base, por ejemplo `/roadmap-dev/fase-1/clase-01/`, con barra final. El validador de enlaces falla el build si alguno está roto.
-- **MDX:** las llaves `{ }` fuera de bloques de código se leen como JavaScript. Escríbelas dentro de backticks.
-- Ejemplos de código en JavaScript moderno, con comentarios en español.
+- **Idioma:** español, tuteo, frases cortas y directas.
+- **Componentes de Starlight:** `Aside`, `Steps`, `Tabs`/`TabItem`, `Card`/`LinkCard`.
+- **Componentes propios en `src/components/`:** `Checklist`, `Cronometro`, `Respuesta`, `TrazaEjecucion`, `MicroQuiz`, `Calentamiento`, `MisionParalela`, `ReporteEntrega`, `SimuladorEntrevista`, `BitacoraAWS`, `Flashcards`, `PistasClawd`, `ProgresoLocal`, `GraficosProgreso`, `BannerMascotaHero` y `Mascota` (global vía `FooterConMascota`).
+- **Enlaces internos:** absolutos con la base `/roadmap-dev/.../` y barra final (salvo archivos estáticos `.html` como `/roadmap-dev/arquitectura.html`).
+- **MDX:** las llaves `{ }` fuera de bloques de código se interpretan como expresiones JS; en prosa escríbelas siempre dentro de backticks.
 
 ## Comandos
 
 ```bash
-npm install           # instalar dependencias (Node 20.19 o más reciente; el repo usa 22)
-npm run dev           # servidor local en http://localhost:4321/roadmap-dev/
-npm run build         # construir el sitio en dist/ (incluye validación de enlaces y buscador)
-npm run preview       # ver el build como quedará publicado
-npm run check         # todo lo que revisa el PR: Prettier, markdownlint y build
-npm run format        # arreglar formato con Prettier
-npm run lint:md       # revisar Markdown y MDX
-node scripts/generar-iconos.mjs   # regenerar íconos de la PWA tras cambiar el logo
+npm install                       # instalar dependencias
+npm run dev                       # servidor local + puente al editor en http://localhost:4321/roadmap-dev/
+npm run build                     # construir en dist/ (incluye Pagefind, PWA y validación de enlaces)
+npm run preview                   # previsualizar el build estático
+npm run check                     # Prettier + markdownlint-cli2 + astro build
+npm run format                    # formatear con Prettier
+npm run lint:md                   # validar todos los .md y .mdx
+node scripts/generar-iconos.mjs   # regenerar íconos PWA tras cambiar el logo
+# En Windows si el node global es <22.23.4, invoca Astro con:
+npx -y node@22 ./node_modules/astro/bin/astro.mjs build
 ```
 
 ## Stack
 
-Astro 7 + Starlight 0.43 (MDX, Expressive Code y Pagefind incluidos), astro-mermaid + mermaid, @vite-pwa/astro (instalable y sin internet), Tailwind CSS 4 con @astrojs/starlight-tailwind, starlight-links-validator, Prettier y markdownlint-cli2. Publicación en GitHub Pages con GitHub Actions (`withastro/action`). Repo `https://github.com/3lvisarboleda7-ctrl/roadmap-dev`, dirección `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/`.
+Astro 7 + Starlight 0.43 (MDX, Expressive Code y Pagefind), `astro-mermaid` + `mermaid`, `@vite-pwa/astro` (PWA offline), Tailwind CSS 4 (`@astrojs/starlight-tailwind`), `starlight-links-validator`, Prettier y `markdownlint-cli2`. Publicación en GitHub Pages (`withastro/action`).

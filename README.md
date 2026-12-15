@@ -1,60 +1,65 @@
 # Roadmap fullstack
 
-Cuaderno de entrenamiento fullstack sin IA, publicado como sitio web. Las clases viven en este repositorio como archivos MDX, se actualizan mediante pull requests, y GitHub Pages publica el sitio con cada merge a `main`.
+Cuaderno interactivo de entrenamiento fullstack sin IA para resolver con tu cabeza, en papel y con cronómetro. Las clases viven en este repositorio público como archivos MDX, se actualizan mediante pull requests, y GitHub Actions publica el sitio en GitHub Pages con cada merge a `main`.
 
-- **Sitio:** `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/`
-- **Repositorio del curso (privado):** `https://github.com/3lvisarboleda7-ctrl/roadmap-dev`
-- **Repositorio de práctica y soluciones (privado):** `https://github.com/3lvisarboleda7-ctrl/roadmap-practica`
+- **Sitio público (PWA offline):** `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/`
+- **Mapa interactivo de arquitectura:** `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/arquitectura.html`
+- **Repositorio del curso (público):** `https://github.com/3lvisarboleda7-ctrl/roadmap-dev`
+- **Repositorio de práctica, audios y soluciones (privado):** `https://github.com/3lvisarboleda7-ctrl/roadmap-practica`
 
-## Qué hay aquí
+## Qué incluye el cuaderno
 
-- **Inicio:** cómo funciona el entrenamiento, la plantilla de cada clase y las reglas.
-- **Roadmap:** siete fases en unas 29 semanas, más dos pistas en paralelo: entrevistas y AWS.
-- **Clases:** Clase 00 · Diagnóstico, Clase 01 · Tipos, variables y scope, Proyecto 01 · Buscador y Proyecto 02 · ContextApp. Las fases 2 a 6 tienen su carpeta lista para las próximas clases.
-- **Progreso:** la tabla de notas y repasos de los sábados, tu avance marcado en cada dispositivo y botones para exportar/importar tu progreso en JSON.
+- **Inicio y Roadmap unificado (29 semanas):** siete fases con las dos pistas paralelas (**Entrevistas** y **Cloud AWS**) integradas dentro de cada clase mediante `<MisionParalela />` para que ningún bloque quede suelto.
+- **Clases y proyectos activos:**
+  - `Clase 00 · Diagnóstico` (en frío, con cronómetros persistentes por ejercicio y entrega sin autocalificación).
+  - `Clase 01 · Tipos, variables y scope` (con calentamiento dinámico `<Calentamiento />`, trazas paso a paso de Stack/Heap y Hoisting/TDZ en `<TrazaEjecucion />`, comparador línea por línea sin autocompletado en `<Respuesta />`, `<MicroQuiz />` y pistas socráticas graduadas de Coach Clawd).
+  - `Proyecto 01 · Defensa del buscador` y `Proyecto 02 · Defensa de ContextApp` (con `<SimuladorEntrevista />` a ciegas, grabación local `.webm` por repregunta y transcripción continua en español).
+  - `Pista Cloud (AWS)` (con `<BitacoraAWS />` para la regla de _resumir en 5 líneas sin mirar_ los 7 cursos asignados y mazo `<Flashcards />` de decisiones de arquitectura).
+- **Tablero de progreso y gamificación reversible:** indicadores KPI Bento, gráficos SVG (Donut, columnas de 14 días frente a meta diaria y mapa de calor de 8 semanas), racha y niveles XP 100% reversibles antes del arranque oficial (`2026-12-19`), respaldo Exportar/Importar JSON y cola automatizada de repasos espaciados de los sábados (`1.º → 2.º → +3 sábados`).
+- **Evaluación externa sin autocalificación (puente local seguro en PC):** cuando corres el sitio en `http://localhost:4321/roadmap-dev/`, tus grabaciones `.webm`, transcripciones, tiempos y código se sincronizan directo con `../roadmap-practica/entregas/` sin copiar ni pegar, disparando una evaluación incremental como entrevistador que muestra el dictamen dentro de la misma página.
 
-El sitio funciona en el celular, incluye cronómetro interactivo por actividad, buscador y modo oscuro, y se puede instalar como app (PWA) para leerlo sin internet.
+La estructura completa, seguridad del puente local y flujo de trabajo están en [docs/estructura.md](docs/estructura.md). Las reglas pedagógicas y técnicas para el asistente están en [CLAUDE.md](CLAUDE.md).
 
-La estructura completa y el flujo de trabajo están en [docs/estructura.md](docs/estructura.md). Las reglas para el asistente están en [CLAUDE.md](CLAUDE.md).
+## Correrlo en tu PC (con puente al editor activo)
 
-## Correrlo en tu PC
-
-Necesitas Node.js 22 (recomendado: `>=22.23` para Astro 7; ver `.nvmrc`).
+Necesitas Node.js `>=22.23.4` (requisito de Astro 7; ver `.nvmrc`).
 
 ```bash
 npm install
 npm run dev
 ```
 
-Abre `http://localhost:4321/roadmap-dev/`.
+> **Nota en Windows si tu `node` global es `<22.23.4`:** ejecuta el servidor o el build con `npx -y node@22 ./node_modules/astro/bin/astro.mjs dev` (o `build`).
 
-| Comando           | Qué hace                                               |
-| ----------------- | ------------------------------------------------------ |
-| `npm run dev`     | Servidor local con recarga automática                  |
-| `npm run build`   | Construye el sitio en `dist/` y valida los enlaces     |
-| `npm run preview` | Muestra el build tal como quedará publicado            |
-| `npm run check`   | Formato, Markdown y build: lo mismo que revisa cada PR |
-| `npm run format`  | Arregla el formato con Prettier                        |
+Abre `http://localhost:4321/roadmap-dev/`:
 
-## Publicarlo en GitHub Pages
+- **En `localhost:4321` (modo PC + editor):** se activa automáticamente el puente seguro hacia `../roadmap-practica/entregas/` y el evaluador incremental de audios y código en segundo plano (sin botón de copiar).
+- **En `github.io` (modo celular / fuera de casa):** funciona 100% estático e instalable sin internet (PWA), sin acceso a tu disco local.
 
-1. En `astro.config.mjs`, `GITHUB_USER` ya está configurado como `3lvisarboleda7-ctrl` y `REPO` como `roadmap-dev`.
-2. Sube el proyecto al repositorio `https://github.com/3lvisarboleda7-ctrl/roadmap-dev` en la rama `main`.
-3. En GitHub, ve a **Settings → Pages** y en **Source** elige **GitHub Actions**.
-4. Activa una regla de protección en `main` (**Settings → Rules → Rulesets**) exigiendo que pase el check `Revisar pull request` antes del merge.
-5. Cada merge a `main` publica el sitio. El primero tarda un par de minutos; míralo en la pestaña **Actions**.
+| Comando           | Qué hace                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | Servidor local en `localhost:4321` con recarga automática y puente seguro hacia `roadmap-practica` |
+| `npm run build`   | Construye el sitio estático en `dist/`, genera la PWA y valida todos los enlaces internos          |
+| `npm run preview` | Muestra el build estático tal como quedará publicado en GitHub Pages                               |
+| `npm run check`   | Formato (Prettier), Markdown (`markdownlint-cli2`) y build: lo mismo que revisa cada PR            |
+| `npm run format`  | Arregla el formato con Prettier                                                                    |
+| `npm run lint:md` | Revisa todos los archivos `.md` y `.mdx`                                                           |
 
-> **Nota sobre repositorio privado y GitHub Pages:** como `roadmap-dev` es privado, GitHub Pages requiere tener activo **GitHub Pro** (incluido gratis en el **GitHub Student Developer Pack**). Si usas GitHub Free sin Student Pack, GitHub te pedirá pasar `roadmap-dev` a público (es seguro porque tus soluciones viven aparte en `roadmap-practica`, que sí queda privado). Ten en cuenta que la URL publicada en `github.io` siempre es pública en internet; si algún día quieres acceso con login privado, puedes conectar el repo gratis a Cloudflare Pages con Cloudflare Access.
+## Publicación en GitHub Pages
 
-## Instalarlo en el celular
+1. `astro.config.mjs` ya está configurado con `GITHUB_USER = "3lvisarboleda7-ctrl"` y `REPO = "roadmap-dev"`.
+2. Cada pull request hacia `main` ejecuta `.github/workflows/check.yml` (`npm run check`).
+3. Cada merge a `main` ejecuta `.github/workflows/deploy.yml` y publica automáticamente en `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/`. Tus soluciones, audios `.webm` y respaldos personales nunca van aquí: viven en `roadmap-practica` (privado) y están bloqueados también en `.gitignore`.
 
-Abre el sitio en el navegador del celular y elige **Agregar a la pantalla de inicio** (o **Instalar app**). Todas las clases, estilos, diagramas e íconos quedan guardados para leerlos sin internet, y se actualizan solos cuando hay cambios.
+## Instalarlo en el celular (PWA offline)
+
+Abre `https://3lvisarboleda7-ctrl.github.io/roadmap-dev/` en el navegador del celular y elige **Agregar a la pantalla de inicio** (o **Instalar app**). Todas las clases, trazas interactivas, diagramas Mermaid, fuentes e íconos quedan guardados para estudiar sin internet.
 
 ## Trabajar con Antigravity o Claude Code
 
-Abre el repositorio en Antigravity o Claude Code y pide, por ejemplo, "escribe la Clase 02 de closures". El agente lee `CLAUDE.md`, sigue `templates/clase.mdx` y prepara una rama para pull request. Tú revisas y haces el merge; nada se publica sin tu OK.
+Abre el repositorio en Antigravity o Claude Code y pide, por ejemplo, _"escribe la Clase 02 de closures"_ o _"registra la corrección oficial de la Clase 01"_. El agente lee `CLAUDE.md`, sigue `templates/clase.mdx` y prepara una rama para pull request. Tú revisas y haces el merge; nada se publica sin tu OK.
 
 Flujos incluidos:
 
-- **Claude Code:** `/nueva-clase` y `/registrar-correccion` en `.claude/commands/`.
 - **Antigravity:** skills `nueva-clase` y `registrar-correccion` en `.agents/skills/`.
+- **Claude Code:** `/nueva-clase` y `/registrar-correccion` en `.claude/commands/`.
