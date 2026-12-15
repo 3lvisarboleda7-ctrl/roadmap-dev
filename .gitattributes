@@ -1,0 +1,11 @@
+# Finales de línea LF en todos los sistemas (Prettier y CI esperan LF).
+# Sin esto, core.autocrlf=true en Windows deja CRLF y `npm run check` falla en local.
+* text=auto eol=lf
+
+# Binarios: nunca convertir
+*.png binary
+*.ico binary
+*.woff2 binary
+*.webm binary
+*.m4a binary
+*.ogg binary

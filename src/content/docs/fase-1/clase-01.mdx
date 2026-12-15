@@ -16,7 +16,7 @@ import ReporteEntrega from "../../../components/ReporteEntrega.astro";
 import Respuesta from "../../../components/Respuesta.astro";
 import TrazaEjecucion from "../../../components/TrazaEjecucion.astro";
 
-Fase 1, semana 1. Unas **5 a 6 horas reales en la clase** (4 h 15 min de ejercicios cronometrados más lectura y tests), más **~2 horas de tus pistas paralelas integradas al final** para completar las ~8–10 horas de la semana, sin IA y con cronómetro.
+Fase 1, semana 1. Unas **5 a 6 horas reales en la clase** (unas 4 horas de ejercicios cronometrados más lectura y tests), más **~2 horas de tus pistas paralelas integradas al final** para completar las ~8–10 horas de la semana, sin IA y con cronómetro.
 
 <Aside type="tip">
   **Recomendación para la semana 1:** reparte el trabajo en **tres sesiones**: **Sesión 1** (Calentamiento, Git y Bloques 1 a 3), **Sesión 2** (Bloques 4 a 6 y Cierre) y **Sesión 3** (Pistas paralelas de la semana: defensa del Proyecto 01 y Curso 1 de AWS).
@@ -60,7 +60,7 @@ Lee cada concepto, ejecuta su ejemplo con `node` y cambia algo para ver qué pas
 En cada bloque, primero van ejercicios ya probados de sitios gratuitos y después los propios. Todos se resuelven sin IA y con cronómetro.
 
 - **javascript.info:** la solución está en la misma página, debajo del enunciado. No la mires hasta escribir tu respuesta en papel.
-- **Exercism:** necesitas una cuenta gratuita. Cada ejercicio trae sus tests y se resuelve en el editor de la web. Los ejercicios se desbloquean en orden; si uno no aparece, haz primero el anterior.
+- **Exercism:** necesitas una cuenta gratuita. Cada ejercicio trae sus tests y se resuelve en el editor de la web. Los ejercicios se desbloquean por conceptos: hazlos en el orden en que aparecen en esta clase y cada uno abrirá el siguiente.
 - **Eloquent JavaScript:** libro gratuito; los ejercicios están al final del capítulo.
 
 Los de Exercism están en inglés. Anota en la entrega cuáles hiciste y cuánto tardaste en cada uno.
@@ -307,7 +307,7 @@ Luis object false
 
 **Propio, con tests:**
 
-- **copiarObjeto (15 min).** Devuelve una copia de un objeto sin usar `...` ni `Object.assign`. Escribe un test que compruebe que cambiar la copia no cambia el original.
+- **copiarObjeto (15 min).** Devuelve una copia de un nivel (superficial) de un objeto, sin usar `...` ni `Object.assign`: basta con que las propiedades de primer nivel queden en un objeto nuevo; no hace falta copiar objetos anidados. Escribe un test que compruebe que cambiar una propiedad de la copia no cambia el original.
 
 <Cronometro id="c01-copiarObjeto" minutos={15} titulo="Ejercicio propio · copiarObjeto" />
 
@@ -434,7 +434,7 @@ console.log(i);
 
 **Propio, sin código:**
 
-- **Teoría en voz alta (5 min).** Explica por qué `const lista = []; lista.push(1);` no da error, y qué pasaría con `lista = [1]`.
+- **Teoría en voz alta (5 min).** Un compañero dice: _"`const` hace que el objeto no se pueda cambiar"_. Refútalo en voz alta con un ejemplo tuyo que no sea un array, y apóyate en lo que viste en el Bloque 2 sobre qué guarda la variable y qué guarda el Heap.
 
 <Cronometro id="c01-teoria-const" minutos={5} titulo="Teoría en voz alta · const" />
 
@@ -534,6 +534,8 @@ ReferenceError: Cannot access 'y' before initialization
 
 `x` ya existe desde el inicio por el hoisting de `var`, pero vale `undefined` hasta su línea. `y` está en la zona muerta temporal, así que el programa se detiene ahí y no llega a la última línea.
 
+Al ejecutarlo, Node también imprime la ruta del archivo, la línea del error y una flecha `^` antes del mensaje. Para tu predicción solo cuenta el mensaje.
+
 </Respuesta>
 
 Este bloque es corto: la predicción es su ejercicio.
@@ -551,7 +553,9 @@ NaN === NaN;       // false: NaN no es igual a nada, ni a sí mismo
 Number.isNaN(NaN); // true: así se detecta
 ```
 
-> **En resumen:** usa siempre `===`. Closures y `this` quedan para las siguientes clases.
+> **En resumen:** usa siempre `===`.
+
+Closures y `this` quedan para las siguientes clases.
 
 ### Predice la salida (en papel, 2 min)
 
@@ -608,7 +612,6 @@ true false
 
 - [Conversiones de tipos](https://es.javascript.info/task/primitive-conversions-questions) · javascript.info · 10 min, en papel
 - [Comparaciones](https://es.javascript.info/task/comparison-questions) · javascript.info · 10 min, en papel
-- [Lucky Numbers](https://exercism.org/tracks/javascript/exercises/lucky-numbers) · Exercism · 30 min. Es el más difícil: si no te alcanza el tiempo, déjalo para el sábado.
 
 ## Cierre: ejercicios que mezclan conceptos
 
@@ -617,8 +620,9 @@ Hazlos cuando termines los 6 bloques.
 - [Las formas sufijo y prefijo](https://es.javascript.info/task/increment-order) · javascript.info · 5 min, en papel. Practica `++` antes y después de la variable.
 - [Annalyn's Infiltration](https://exercism.org/tracks/javascript/exercises/annalyns-infiltration) · Exercism · 20 min
 - [Freelancer Rates](https://exercism.org/tracks/javascript/exercises/freelancer-rates) · Exercism · 20 min
+- [Poetry Club Door Policy](https://exercism.org/tracks/javascript/exercises/poetry-club-door-policy) · Exercism · 20 min. Practica strings y es el que abre Vehicle Purchase.
 - [Vehicle Purchase](https://exercism.org/tracks/javascript/exercises/vehicle-purchase) · Exercism · 25 min. Si no te alcanza el tiempo, déjalo para el sábado.
-- [Looping a triangle y Chessboard](https://eloquentjavascript.net/02_program_structure.html#h-TcUD2vzyMe) · Eloquent JavaScript, capítulo 2 · 15 min cada uno. Solo si te sobra tiempo: usan bucles, que se ven más adelante.
+- [Looping a triangle y Chessboard](https://eloquentjavascript.net/02_program_structure.html#h-TcUD2vzyMe) · Eloquent JavaScript, capítulo 2 · 15 min cada uno. Solo si te sobra tiempo: practican bucles anidados.
 
 ## Pistas paralelas de esta semana (Semana 1)
 
@@ -649,7 +653,8 @@ Completa estos dos bloques para cerrar tu Semana 1 completa sin dejar colgada ni
 
 ## Entrega
 
-- Chat: **"Clase 01 · Tipos, variables y scope"**, dentro del proyecto. Pega tu código, el resultado de `node --test` y copia abajo tu reporte automático de tiempos.
+- **En la PC (`localhost:4321`):** pulsa **Enviar y evaluar en esta página** en el reporte de abajo. Tus tiempos y tu código de `roadmap-practica/clase-01` llegan al entrevistador sin copiar nada, y el dictamen aparece en la misma tarjeta.
+- **En el celular:** copia el paquete del reporte en el chat **"Clase 01 · Tipos, variables y scope"** y agrega tu código y la salida de `node --test`.
 
 <Checklist
   id="clase-01"
@@ -689,41 +694,41 @@ Pendiente de tu entrega.
       id: "c01-tipoDe",
       nombre: "tipoDe",
       pista1:
-        "Piensa qué dos valores devuelven \"object\" con typeof aunque el enunciado pide distinguirlos. Evalúa esos dos casos especiales antes del typeof general.",
+        "Ejecuta typeof en Node con cada valor de tus tests. ¿Cuáles dan algo distinto de lo que pide el enunciado? Esos son tus casos especiales.",
       pista2:
-        "Verifica primero si el valor es estrictamente igual a null y luego usa Array.isArray(...). Para todo lo demás, typeof ya devuelve el texto esperado.",
+        "¿Importa en qué orden revisas los casos? Piensa qué devolverías si preguntas primero por el caso general. Relee el resumen del Bloque 1: nombra una herramienta para cada caso especial.",
     },
     {
       id: "c01-contarTipos",
       nombre: "contarTipos",
       pista1:
-        "Necesitas un objeto acumulador inicialmente vacío e ir recorriendo cada elemento del array llamando a tu propia función tipoDe.",
+        "Hazlo primero a mano en papel con [1, \"a\", null, 2]: ¿qué anotas al ver cada elemento y dónde lo anotas?",
       pista2:
-        "Por cada elemento obtén su etiqueta con tipoDe: si esa clave aún no existe en tu objeto acumulador vale 0, y luego le sumas 1. Prueba qué devuelve con [].",
+        "La primera vez que aparece un tipo, ¿cuánto vale su contador? ¿Qué debe devolver tu función con un array vacío? Escribe ese test antes que el código.",
     },
     {
       id: "c01-copiarObjeto",
       nombre: "copiarObjeto",
       pista1:
-        "Sin spread (...) ni Object.assign, crea un objeto literal nuevo vacío y recorre las claves propias del original para asignar cada par clave-valor.",
+        "Según el Bloque 2, ¿cuántos objetos tienen que existir en el Heap cuando tu función termina? ¿Y cuántos hay si solo devuelves el mismo objeto?",
       pista2:
-        "Puedes apoyarte en Object.keys(obj) con un bucle for. En tu test cambia una propiedad en la copia y comprueba que en el original conservó su valor inicial.",
+        "Diseña el test antes del código: ¿qué cambias, en cuál de los dos objetos, y qué compruebas en el otro? ¿Qué debería devolver tu función con un objeto vacío?",
     },
     {
       id: "c01-total",
       nombre: "total",
       pista1:
-        "Observa dentro de qué par de llaves { } vive let suma = 0: ¿qué pasa con suma en cada vuelta del bucle y existe afuera cuando llegas al return?",
+        "Recorre el código vuelta por vuelta con el dedo: ¿cuánto vale suma al empezar cada vuelta? ¿Existe suma en la línea del return?",
       pista2:
-        "Al declararse con let dentro del for, suma se reinicia a 0 en cada iteración y muere al cerrarse la llave del bucle. Muévela al scope de la función, justo antes del for.",
+        "Usa las cajas del Bloque 3: ¿en qué caja nace suma y en qué caja está el return? ¿En qué caja tendría que nacer para que ambas líneas la vean?",
     },
     {
       id: "c01-teoria-const",
       nombre: "Teoría const",
       pista1:
-        "Relaciónalo con el Bloque 2 (valores y referencias): ¿qué guarda realmente la variable lista en memoria?",
+        "Vuelve a la traza del Bloque 2: ¿qué hay en la casilla de la variable y qué hay en el Heap?",
       pista2:
-        "const congela la referencia (la flecha hacia el array), por eso reasignar con = falla; en cambio .push() modifica el contenido dentro de esa misma dirección.",
+        "Con tu ejemplo, separa dos acciones: cambiar lo que guarda la variable y cambiar lo que hay dentro del objeto. Prueba ambas en Node y fíjate cuál falla.",
     },
   ]}
 />
