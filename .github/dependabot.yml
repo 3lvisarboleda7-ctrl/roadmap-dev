@@ -13,6 +13,11 @@ updates:
         patterns: ["astro", "@astrojs/*", "starlight-*", "astro-*", "@vite-pwa/*"]
       dev:
         dependency-type: development
+    ignore:
+      # @astrojs/check 0.9.12 aún no acepta TypeScript 7 (npm ci falla con ERESOLVE, PR #9).
+      # Quitar esta regla cuando una versión de @astrojs/check lo soporte.
+      - dependency-name: typescript
+        versions: [">=7.0.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
