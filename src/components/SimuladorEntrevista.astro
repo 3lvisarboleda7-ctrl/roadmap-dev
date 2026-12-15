@@ -157,13 +157,28 @@ const payload = JSON.stringify({
       </span>
     </div>
     <div class="rd-sim-foot-actions">
+      <button type="button" class="rd-sim-btn" data-sim-check-eval hidden>
+        Ver dictamen en esta página
+      </button>
       <button type="button" class="rd-sim-btn rd-sim-btn-primary" data-sim-send-editor hidden>
-        Enviar directo al editor (sin copiar)
+        Evaluar mis audios en esta página
       </button>
       <button type="button" class="rd-sim-btn" data-sim-copy-all>
         Copiar texto (modo celular)
       </button>
     </div>
+  </div>
+
+  <!-- Panel en vivo donde aparece la evaluación escrita por el entrevistador desde el editor -->
+  <div class="rd-sim-eval" data-sim-eval hidden>
+    <div class="rd-sim-eval-head">
+      <span class="rd-sim-eval-kicker" data-sim-eval-kicker>
+        Dictamen del entrevistador
+      </span>
+      <span class="rd-sim-eval-date" data-sim-eval-date></span>
+    </div>
+    <p class="rd-sim-eval-resumen" data-sim-eval-resumen></p>
+    <div class="rd-sim-eval-items" data-sim-eval-items></div>
   </div>
 </div>
 
@@ -177,6 +192,7 @@ const payload = JSON.stringify({
   import {
     type AudioEntregaLocal,
     blobABase64,
+    consultarEstadoEvaluacionLocal,
     consultarPuenteLocal,
     enviarEntregaAlEditor,
   } from "../scripts/puenteLocal";
@@ -327,11 +343,19 @@ const payload = JSON.stringify({
     const transInput = root.querySelector<HTMLTextAreaElement>("[data-sim-trans-input]")!;
     const bridgePill = root.querySelector<HTMLSpanElement>("[data-sim-bridge-pill]")!;
     const summaryEl = root.querySelector<HTMLSpanElement>("[data-sim-summary]")!;
+    const btnCheckEval = root.querySelector<HTMLButtonElement>("[data-sim-check-eval]")!;
     const btnSendEditor = root.querySelector<HTMLButtonElement>("[data-sim-send-editor]")!;
     const btnCopyAll = root.querySelector<HTMLButtonElement>("[data-sim-copy-all]")!;
 
+    const evalBox = root.querySelector<HTMLDivElement>("[data-sim-eval]")!;
+    const evalKicker = root.querySelector<HTMLSpanElement>("[data-sim-eval-kicker]")!;
+    const evalDate = root.querySelector<HTMLSpanElement>("[data-sim-eval-date]")!;
+    const evalResumen = root.querySelector<HTMLParagraphElement>("[data-sim-eval-resumen]")!;
+    const evalItems = root.querySelector<HTMLDivElement>("[data-sim-eval-items]")!;
+
     let puenteActivo = false;
     let debounceSync: number | undefined;
+    let pollEvalTimer: number | undefined;
 
     let idxActual = -1;
     const visitadas = new Set<number>();
@@ -430,8 +454,10 @@ const payload = JSON.stringify({
       const respondidas = guardadas.filter((g) => g.transcripcion.length > 0 || g.tieneAudio);
       summaryEl.textContent =
         respondidas.length === 0
-          ? "0 repreguntas registradas aún (se integran solas en tu Reporte de Entrega)"
-          : `${respondidas.length} / ${cfg.preguntas.length} repreguntas registradas para revisión del entrevistador`;
+          ? puenteActivo
+            ? "0 repreguntas grabadas · Al grabar se envían solas a tu editor"
+            : "0 repreguntas registradas aún"
+          : `${respondidas.length} / ${cfg.preguntas.length} repreguntas listas para evaluación del entrevistador`;
 
       slotsBox.innerHTML = "";
       cfg.preguntas.forEach((_p, i) => {
@@ -699,7 +725,7 @@ const payload = JSON.stringify({
                 : "Audio guardado en este dispositivo + transcripción lista";
               persistirPreguntaActual();
               if (puenteActivo) {
-                void sincronizarConEditor(true);
+                void sincronizarConEditor(true, true, idxGrabado);
               }
             }
           }
@@ -767,7 +793,38 @@ const payload = JSON.stringify({
       ].join("\n");
     }
 
-    async function sincronizarConEditor(silencioso = false) {
+    function iniciarPollingEvaluacion() {
+      window.clearInterval(pollEvalTimer);
+      evalBox.hidden = false;
+      evalKicker.textContent = "El entrevistador está escuchando tu audio y evaluando…";
+      btnSendEditor.textContent = "Evaluando audio en segundo plano…";
+
+      let intentos = 0;
+      pollEvalTimer = window.setInterval(async () => {
+        intentos++;
+        if (!cfg) return;
+        const est = await consultarEstadoEvaluacionLocal(cfg.proyectoId);
+        if (est.evaluacion) {
+          pintarDictamen(est.evaluacion, est.evaluando);
+        }
+        if (!est.evaluando || intentos >= 75) {
+          window.clearInterval(pollEvalTimer);
+          pollEvalTimer = undefined;
+          btnSendEditor.textContent = "Evaluar mis audios en esta página";
+          bridgePill.textContent = `Dictamen listo (${est.evaluacion?.items.length ?? 0} evaluada(s))`;
+          if (est.evaluacion) {
+            sonarEfecto("celebrar");
+            evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
+      }, 1200);
+    }
+
+    async function sincronizarConEditor(
+      silencioso = false,
+      pedirEvaluacion = false,
+      indiceUnico: number | null = null,
+    ) {
       if (!cfg || !puenteActivo) return;
       if (idxActual >= 0) persistirPreguntaActual();
       const guardadas = leerRespuestasSimulador(cfg.proyectoId);
@@ -776,14 +833,18 @@ const payload = JSON.stringify({
           sonarEfecto("repasar");
           btnSendEditor.textContent = "Graba una repregunta primero";
           window.setTimeout(() => {
-            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
+            btnSendEditor.textContent = "Evaluar mis audios en esta página";
           }, 2200);
         }
         return;
       }
 
+      // Si acabamos de grabar una pregunta puntual, subir únicamente ese audio nuevo para no re-codificar todos los anteriores
+      const objetivosAudio =
+        indiceUnico !== null ? guardadas.filter((g) => g.indice === indiceUnico) : guardadas;
+
       const audios: AudioEntregaLocal[] = [];
-      for (const g of guardadas) {
+      for (const g of objetivosAudio) {
         if (!g.tieneAudio) continue;
         const b = await leerAudioIDB(claveAudio(g.indice));
         if (b) {
@@ -805,20 +866,31 @@ const payload = JSON.stringify({
           respuestas: guardadas,
         },
         audios,
+        evaluarAhora: pedirEvaluacion,
+        indiceEvaluar: indiceUnico ?? (idxActual >= 0 ? idxActual : null),
       });
 
       if (res.ok) {
-        bridgePill.textContent = `Sincronizado en ${res.carpeta} (${audios.length} audio(s))`;
+        bridgePill.textContent = res.evaluando
+          ? `Evaluando ${audios.length} audio(s) con el entrevistador…`
+          : `Sincronizado en ${res.carpeta} (${audios.length} audio(s))`;
         if (idxActual >= 0) {
-          transStatus.textContent = "Guardado automáticamente en tu editor (sin copiar/pegar)";
+          transStatus.textContent = res.evaluando
+            ? "Audio enviado · el entrevistador lo está escuchando…"
+            : "Guardado automáticamente en tu editor";
         }
-        if (!silencioso) {
+        if (res.evaluando) {
+          iniciarPollingEvaluacion();
+        } else if (!silencioso) {
           sonarEfecto("check");
-          btnSendEditor.textContent = '¡Ya está en tu editor! Dime en el chat: "Evalúame"';
-          window.setTimeout(() => {
-            btnSendEditor.textContent = "Enviar directo al editor (sin copiar)";
-          }, 3200);
+          await cargarDictamenEntrevistador(true);
         }
+      } else if (!silencioso) {
+        sonarEfecto("repasar");
+        btnSendEditor.textContent = "Recarga la página (F5) para reconectar";
+        window.setTimeout(() => {
+          btnSendEditor.textContent = "Evaluar mis audios en esta página";
+        }, 3200);
       }
     }
 
@@ -836,7 +908,7 @@ const payload = JSON.stringify({
     });
 
     btnSendEditor.addEventListener("click", () => {
-      void sincronizarConEditor(false);
+      void sincronizarConEditor(false, true);
     });
 
     btnCopyAll.addEventListener("click", async () => {
@@ -868,18 +940,100 @@ const payload = JSON.stringify({
       }
     });
 
+    function pintarDictamen(
+      ev: NonNullable<Awaited<ReturnType<typeof consultarEstadoEvaluacionLocal>>["evaluacion"]>,
+      enCurso = false,
+    ) {
+      evalBox.hidden = false;
+      evalKicker.textContent = enCurso
+        ? "Evaluando nueva grabación en segundo plano…"
+        : ev.esPrueba
+          ? "Dictamen del entrevistador (práctica previa al 19 dic)"
+          : "Dictamen oficial del entrevistador";
+      evalDate.textContent = `Evaluado: ${ev.evaluadoEn}`;
+      evalResumen.textContent = ev.resumenGeneral;
+      evalItems.innerHTML = "";
+
+      ev.items.forEach((it) => {
+        const card = document.createElement("div");
+        card.className = "rd-sim-eval-item";
+
+        const top = document.createElement("div");
+        top.className = "rd-sim-eval-item-top";
+
+        const tit = document.createElement("strong");
+        tit.textContent = it.titulo;
+
+        const nota = document.createElement("span");
+        nota.className =
+          it.puntaje >= it.maximo ? "rd-sim-eval-nota ok" : "rd-sim-eval-nota parcial";
+        nota.textContent = `Nota: ${it.puntaje} / ${it.maximo}`;
+
+        top.append(tit, nota);
+
+        const pOk = document.createElement("p");
+        pOk.className = "rd-sim-eval-line";
+        const bOk = document.createElement("strong");
+        bOk.textContent = "Qué salió bien: ";
+        pOk.append(bOk, it.aciertos);
+
+        const pFix = document.createElement("p");
+        pFix.className = "rd-sim-eval-line";
+        const bFix = document.createElement("strong");
+        bFix.textContent = "Qué pulir para el 2/2: ";
+        pFix.append(bFix, it.porMejorar);
+
+        card.append(top, pOk, pFix);
+        evalItems.appendChild(card);
+      });
+    }
+
+    async function cargarDictamenEntrevistador(accionUsuario = false) {
+      if (!cfg || !puenteActivo) return;
+      const est = await consultarEstadoEvaluacionLocal(cfg.proyectoId);
+      if (est.evaluando) {
+        iniciarPollingEvaluacion();
+      }
+      if (!est.evaluacion) {
+        if (accionUsuario && !est.evaluando) {
+          void sincronizarConEditor(false, true);
+        }
+        return;
+      }
+
+      pintarDictamen(est.evaluacion, est.evaluando);
+
+      if (accionUsuario) {
+        sonarEfecto("pop");
+        btnCheckEval.textContent = `Dictamen actualizado (${est.evaluacion.items.length} evaluada(s)) ↓`;
+        evalBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        window.setTimeout(() => {
+          btnCheckEval.textContent = "Actualizar dictamen en esta página";
+        }, 2400);
+      } else {
+        btnCheckEval.textContent = "Actualizar dictamen en esta página";
+      }
+    }
+
+    btnCheckEval.addEventListener("click", () => {
+      void cargarDictamenEntrevistador(true);
+    });
+
     void consultarPuenteLocal(cfg.proyectoId).then((est) => {
       puenteActivo = est.conectado;
       if (puenteActivo) {
         bridgePill.hidden = false;
         btnSendEditor.hidden = false;
-        btnCopyAll.classList.remove("rd-sim-btn-primary");
-        btnCopyAll.textContent = "Copiar texto (modo celular)";
-        // Si ya había grabaciones previas en IndexedDB/localStorage, sincronizarlas solas al instante
+        btnCheckEval.hidden = false;
+        // Ocultar por completo cualquier botón de copiar cuando está conectado al editor local
+        btnCopyAll.hidden = true;
+        pintarSlotsYResumen();
         if (leerRespuestasSimulador(cfg!.proyectoId).length > 0) {
           void sincronizarConEditor(true);
         }
+        void cargarDictamenEntrevistador(false);
       } else {
+        btnCopyAll.hidden = false;
         btnCopyAll.classList.add("rd-sim-btn-primary");
         btnCopyAll.textContent = "Copiar mis respuestas orales para el chat";
       }
@@ -1223,5 +1377,92 @@ const payload = JSON.stringify({
   .rd-sim-summary {
     font-size: var(--sl-text-xs);
     color: var(--sl-color-gray-2);
+  }
+
+  .rd-sim-eval {
+    padding: 0.95rem 1rem;
+    border-top: 1px solid var(--rd-border-strong);
+    background: var(--sl-color-accent-low);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .rd-sim-eval-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .rd-sim-eval-kicker {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-accent-high);
+  }
+
+  .rd-sim-eval-date {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .rd-sim-eval-resumen {
+    margin: 0;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-eval-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-item) {
+    padding: 0.75rem 0.85rem;
+    border-radius: var(--rd-radius-md);
+    border: 1px solid var(--rd-border);
+    background: var(--rd-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-item-top) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-white);
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-nota) {
+    font-family: var(--sl-font-mono);
+    font-size: var(--sl-text-xs);
+    font-weight: 700;
+    padding: 0.14rem 0.55rem;
+    border-radius: 999px;
+  }
+  .rd-sim-eval-items :global(.rd-sim-eval-nota.ok) {
+    background: var(--rd-emerald-bg);
+    color: var(--rd-emerald-text);
+  }
+  .rd-sim-eval-items :global(.rd-sim-eval-nota.parcial) {
+    background: var(--rd-amber-bg);
+    color: var(--rd-amber-text);
+  }
+
+  .rd-sim-eval-items :global(.rd-sim-eval-line) {
+    margin: 0;
+    font-size: var(--sl-text-xs);
+    line-height: 1.55;
+    color: var(--sl-color-gray-1);
   }
 </style>

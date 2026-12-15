@@ -23,6 +23,7 @@ export default defineConfig({
     port: 4321,
   },
   integrations: [
+    puenteEntregaLocal(),
     // astro-mermaid va antes de Starlight para que los bloques ```mermaid se dibujen como diagramas.
     mermaid({
       theme: "default",
@@ -72,7 +73,7 @@ export default defineConfig({
         { tag: "link", attrs: { rel: "apple-touch-icon", href: `${BASE}icons/icon-192.png` } },
         {
           tag: "script",
-          content: `if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("${BASE}sw.js", { scope: "${BASE}" })); }`,
+          content: `if ("serviceWorker" in navigator) { if (location.hostname === "localhost" || location.hostname === "127.0.0.1") { navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); } else { window.addEventListener("load", () => navigator.serviceWorker.register("${BASE}sw.js", { scope: "${BASE}" })); } }`,
         },
       ],
       plugins: [starlightLinksValidator()],
@@ -175,5 +176,5 @@ export default defineConfig({
       },
     }),
   ],
-  vite: { plugins: [tailwindcss(), puenteEntregaLocal()] },
+  vite: { plugins: [tailwindcss()] },
 });
