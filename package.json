@@ -28,7 +28,7 @@
     "@vite-pwa/astro": "^2.0.5",
     "astro": "^7.5.1",
     "astro-mermaid": "^2.2.2",
-    "mermaid": "^12.4.1",
+    "mermaid": "^13.0.0",
     "sharp": "^0.35.6",
     "starlight-links-validator": "^0.27.2",
     "tailwindcss": "^4.3.5"
