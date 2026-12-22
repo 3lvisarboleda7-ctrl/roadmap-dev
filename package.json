@@ -35,8 +35,8 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "markdownlint-cli2": "^0.24.2",
-    "prettier": "^3.10.2",
+    "markdownlint-cli2": "^0.25.0",
+    "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
     "typescript": "^6.0.3"
   }
